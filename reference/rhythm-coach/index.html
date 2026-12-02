@@ -1,0 +1,1470 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      RhythmCoach - Editorial rhythm and sight-reading trainer for musicians
+    </title>
+    <meta
+      name="description"
+      content="RhythmCoach is a browser-based rhythm trainer for drummers, pianists, guitarists, and music students. Practice Pozzoli, Bona, Dante Agostini studies with real-time MIDI and audio grading, loop training, and timing reports."
+    />
+    <meta
+      name="keywords"
+      content="rhythm trainer, sight reading, MIDI practice, metronome, solfege, solfège, Pozzoli, Dante Agostini, Bona, timing accuracy, music education, drum practice, music app"
+    />
+    <meta name="author" content="RhythmCoach" />
+    <link rel="canonical" href="https://rhythm-coach.com/" />
+    <meta
+      property="og:title"
+      content="RhythmCoach - A coach for your sense of time"
+    />
+    <meta
+      property="og:description"
+      content="Real-time rhythm trainer for musicians. Import MIDI, set tempo, loop bars, and get millisecond-precise feedback on every note."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rhythm-coach.com/" />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="RhythmCoach - Browser-based rhythm trainer"
+    />
+    <meta
+      name="twitter:description"
+      content="Practice rhythm reading with MIDI, audio input, loop training, and millisecond timing reports."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "RhythmCoach",
+        "url": "https://rhythm-coach.com/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any",
+        "description": "RhythmCoach is a browser-based rhythm trainer for musicians, with MIDI and audio input, loop practice, and timing reports."
+      }
+    </script>
+    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400;1,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=optional"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript
+      ><link
+        href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400;1,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=optional"
+        rel="stylesheet"
+    /></noscript>
+    <link rel="stylesheet" href="./src/styles.css?v=20260520-click-area1" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/abcjs@6.4.3/dist/abcjs-basic-min.js"
+      defer
+      onload="window.dispatchEvent(new Event('abcjs:ready'))"
+    ></script>
+  </head>
+  <body>
+    <!-- ── Sticky header ─────────────────────────────────────── -->
+    <header class="app-header" data-nosnippet>
+      <!-- Row 1: brand + util controls -->
+      <div class="header-row header-brand-row">
+        <h1 class="brand-title">
+          <img
+            class="brand-mark"
+            src="./assets/icon.svg"
+            width="44"
+            height="44"
+            alt=""
+            aria-hidden="true"
+          />
+          <span>Rhythm<span class="brand-dot">·</span>Coach</span>
+        </h1>
+        <button
+          id="openToolbarMenuBtn"
+          class="toolbar-menu-btn"
+          type="button"
+          aria-controls="toolbarDrawer"
+          aria-expanded="false"
+          aria-label="Open menu"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+          >
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <span data-toolbar-menu-title>Menu</span>
+        </button>
+      </div>
+
+      <div
+        id="toolbarDrawerBackdrop"
+        class="toolbar-drawer-backdrop"
+        hidden
+      ></div>
+      <div
+        id="toolbarDrawer"
+        class="toolbar-drawer"
+        data-i18n-aria-label="aria.mainControls"
+        aria-label="Main controls"
+      >
+        <div class="toolbar-drawer-head">
+          <span data-toolbar-menu-title>Menu</span>
+          <button
+            id="closeToolbarMenuBtn"
+            class="icon-btn"
+            type="button"
+            aria-label="Close menu"
+          >
+            ×
+          </button>
+        </div>
+        <div class="header-utils">
+          <label class="language-picker">
+            <select id="languageSelect" aria-label="Language"></select>
+          </label>
+          <button
+            id="themeToggleBtn"
+            class="theme-toggle"
+            type="button"
+            title="Toggle theme"
+          >
+            <svg
+              id="themeIcon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+              />
+            </svg>
+            <span id="themeLabel">Light</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: current study + transport -->
+      <div
+        class="header-row header-controls-row"
+        data-i18n-aria-label="aria.mainControls"
+        aria-label="Main controls"
+      >
+        <div class="current-study">
+          <p id="currentStudyMeta" class="current-study-meta">--</p>
+          <div class="current-study-row">
+            <h2 id="currentStudyTitle" class="current-study-title">--</h2>
+            <button
+              id="openStudyPickerBtn"
+              class="secondary action-with-icon change-study-btn"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 2v6h-6"></path>
+                <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+                <path d="M3 22v-6h6"></path>
+                <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+              </svg>
+              <span data-i18n="button.changeExercise">Change exercise</span>
+            </button>
+          </div>
+        </div>
+        <div class="header-flex-spacer"></div>
+
+        <!-- Phase + countdown -->
+        <div class="phase-display" aria-live="polite">
+          <span id="phaseLabel" class="phase-label" data-i18n="status.ready"
+            >Ready</span
+          >
+          <span id="phaseHint" class="phase-hint" data-i18n="phase.idleHint"
+            >Choose an exercise and start training.</span
+          >
+        </div>
+        <span id="countLabel" class="count-badge">--</span>
+
+        <!-- Transport -->
+        <div class="transport">
+          <button
+            id="restartBtn"
+            class="restart-btn"
+            type="button"
+            data-i18n-aria-label="button.restart"
+            aria-label="Restart"
+            hidden
+          >
+            ↻
+          </button>
+          <button
+            id="startBtn"
+            class="play-btn"
+            type="button"
+            aria-label="Start"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div
+      id="trainingToast"
+      class="training-toast"
+      role="status"
+      aria-live="polite"
+      hidden
+      data-nosnippet
+    >
+      <span id="toastCount" class="toast-count"></span>
+      <span id="toastMessage" class="toast-message"></span>
+      <button
+        id="toastCloseBtn"
+        class="toast-close"
+        type="button"
+        data-i18n-aria-label="button.close"
+        aria-label="Close"
+      >
+        ×
+      </button>
+    </div>
+
+    <!-- ── Main body layout ──────────────────────────────────── -->
+    <div class="body-layout">
+      <!-- Left rail -->
+      <nav class="left-rail" aria-label="Quick controls" data-nosnippet>
+        <div class="rail-item">
+          <span class="rail-label" data-i18n="label.metronome">metronome</span>
+          <button
+            class="rail-value-btn"
+            id="railBpmBtn"
+            type="button"
+            title="Open BPM settings"
+          >
+            <span class="rail-number" id="railBpmDisplay">92</span>
+            <span class="rail-unit">bpm</span>
+          </button>
+        </div>
+        <div class="rail-item">
+          <span class="rail-label" data-i18n="label.toleranceLower"
+            >tolerance</span
+          >
+          <button
+            class="rail-value-btn"
+            id="railTolBtn"
+            type="button"
+            title="Open tolerance settings"
+          >
+            <span class="rail-number" id="railTolDisplay">55</span>
+            <span class="rail-unit">ms</span>
+          </button>
+        </div>
+        <div class="rail-item">
+          <span class="rail-label" data-i18n="label.inputLower">input</span>
+          <button
+            class="rail-value-btn"
+            id="railInputBtn"
+            type="button"
+            title="Configure input"
+          >
+            <span class="rail-number rail-small" id="railInputDisplay"
+              >MIDI</span
+            >
+          </button>
+        </div>
+        <div class="rail-item">
+          <span class="rail-label" data-i18n="label.import">import</span>
+          <button
+            class="rail-value-btn rail-import-btn"
+            id="importMidiBtn"
+            type="button"
+            data-i18n-title="button.importMidiTitle"
+            title="Import MIDI file"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 8 5-5 5 5" />
+              <path d="M5 15v4h14v-4" />
+            </svg>
+            <span
+              class="rail-number rail-small"
+              data-i18n="button.importMidiShort"
+              >MIDI</span
+            >
+          </button>
+          <input id="importMidiInput" type="file" accept=".mid,.midi" hidden />
+        </div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item">
+          <span class="rail-label" data-i18n="label.settingsLower"
+            >settings</span
+          >
+          <button
+            class="rail-value-btn"
+            id="openAppSettingsBtn"
+            type="button"
+            aria-label="Settings"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              />
+            </svg>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Stage: score + performance log -->
+      <section
+        id="stage"
+        class="stage"
+        data-i18n-aria-label="aria.training"
+        aria-label="Training"
+      >
+        <div class="score-wrap" data-nosnippet>
+          <div class="score-actions">
+            <p class="score-shortcut-hint" data-i18n="hint.scoreShortcuts">
+              Tip: P plays/stops, R restarts, ESC interrupts.
+            </p>
+            <label class="loop-toggle-pill">
+              <input id="loopEnabledInput" type="checkbox" />
+              <span>Loop</span>
+            </label>
+            <div id="importMidiChip" class="import-chip" hidden>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                />
+                <path d="M14 2v6h6" />
+              </svg>
+              <span id="importMidiName" class="import-name"></span>
+              <button
+                id="clearImportMidiBtn"
+                class="chip-close"
+                type="button"
+                data-i18n-aria-label="import.clear"
+                aria-label="Remove imported MIDI"
+              >
+                ×
+              </button>
+            </div>
+            <button
+              id="startDemoBtn"
+              class="listen-btn"
+              type="button"
+              data-i18n-aria-label="button.listen"
+              aria-label="Listen"
+            >
+              <span class="listen-icon">♬</span>
+              <span data-listen-label data-i18n="button.listen">Listen</span>
+            </button>
+          </div>
+          <div
+            id="abcContainer"
+            data-i18n-aria-label="aria.rhythmScore"
+            aria-label="Rhythm score"
+            aria-busy="true"
+          >
+            <div class="score-loading" role="status" aria-live="polite">
+              <span class="score-loading-label" data-i18n="placeholder.loading"
+                >Loading...</span
+              >
+              <span class="score-loading-bar" aria-hidden="true"
+                ><span></span
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <section
+          id="takeInlinePanel"
+          class="take-inline-panel is-pending"
+          data-nosnippet
+        >
+          <div class="take-inline-main">
+            <p
+              class="eyebrow"
+              data-summary-eyebrow
+              data-i18n="summary.pendingEyebrow"
+            >
+              Practice report
+            </p>
+            <h2
+              id="inlineSummaryTitle"
+              class="take-inline-title"
+              data-i18n="summary.pendingTitle"
+            >
+              Your next take
+            </h2>
+            <div class="take-inline-score">
+              <strong id="inlineScoreValue">--</strong>
+              <span>/100</span>
+            </div>
+            <p
+              id="inlineSummaryPhrase"
+              class="take-inline-phrase"
+              data-i18n="summary.pendingPhrase"
+            >
+              Finish the exercise to see your score, timing chart, and feedback
+              here.
+            </p>
+          </div>
+          <div class="take-inline-detail">
+            <div class="performance-panel">
+              <div class="performance-head">
+                <div class="performance-title">
+                  <span data-i18n="metric.averageAccuracy"
+                    >Average accuracy</span
+                  >
+                  <strong id="avgError">--</strong>
+                </div>
+                <button
+                  id="openTimeReportBtn"
+                  class="secondary action-with-icon compact-report-btn"
+                  type="button"
+                >
+                  <span data-i18n="timeReport.open">View time report</span>
+                  <svg
+                    aria-hidden="true"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
+              </div>
+              <div
+                id="inlinePerformanceChart"
+                class="performance-chart"
+                data-performance-chart
+                aria-label="Performance timeline"
+              ></div>
+              <div class="performance-legend" aria-hidden="true">
+                <span
+                  ><i class="legend-dot hit"></i
+                  ><span data-i18n="metric.onTime">On time</span></span
+                >
+                <span
+                  ><i class="legend-dot early"></i
+                  ><span data-i18n="metric.early">Early</span></span
+                >
+                <span
+                  ><i class="legend-dot late"></i
+                  ><span data-i18n="performance.late">Late</span></span
+                >
+                <span
+                  ><i class="legend-dot miss"></i
+                  ><span data-i18n="performance.miss">Miss</span></span
+                >
+              </div>
+            </div>
+            <div class="take-inline-stats">
+              <span
+                ><small data-i18n="metric.onTime">On time</small
+                ><strong id="inlineHitCount" class="stat-good">--</strong></span
+              >
+              <span
+                ><small data-i18n="metric.early">Early</small
+                ><strong id="inlineEarlyCount" class="stat-warn"
+                  >--</strong
+                ></span
+              >
+              <span
+                ><small data-i18n="performance.late">Late</small
+                ><strong id="inlineLateCount" class="stat-bad">--</strong></span
+              >
+              <span
+                ><small data-i18n="performance.miss">Miss</small
+                ><strong id="inlineMissCount" class="stat-bad">--</strong></span
+              >
+            </div>
+            <div class="take-summary-actions take-inline-actions">
+              <button
+                id="inlineRepeatTakeBtn"
+                class="secondary action-with-icon"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                <span data-i18n="button.repeat">Repeat</span>
+              </button>
+              <button
+                id="inlineNextExerciseBtn"
+                class="primary action-with-icon"
+                type="button"
+              >
+                <span data-i18n="button.next">Next</span>
+                <svg
+                  aria-hidden="true"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div
+          class="event-log"
+          data-i18n-aria-label="aria.capturedEvents"
+          aria-label="Captured events"
+        >
+          <section class="about-section" aria-labelledby="aboutTitle">
+            <article class="about-copy">
+              <p class="eyebrow" data-i18n="about.eyebrow">About</p>
+              <h2 id="aboutTitle" data-i18n="about.title">
+                A coach for your sense of time.
+              </h2>
+              <p class="drop-cap" data-i18n="about.intro">
+                RhythmCoach is a browser-based rhythm and sight-reading trainer
+                for musicians who want to play in time, on time. It listens
+                through an audio input or MIDI controller as you tap, clap, or
+                play along to a notated exercise, and grades every attack
+                against the click - hit by hit, beat by beat - with millisecond
+                precision.
+              </p>
+              <p data-i18n="about.body">
+                Built for drummers, pianists, guitarists, percussionists, music
+                students and educators, RhythmCoach turns Pozzoli, Bona and
+                Dante Agostini studies into interactive ear-and-hand training.
+                Import any standard MIDI file, set the tempo and tolerance
+                window, and loop the bars you need to drill. The dashboard
+                reports your timing accuracy, early-vs-late tendencies, and
+                progress over sessions.
+              </p>
+
+              <div class="about-features">
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.grading.title">
+                    Real-time grading
+                  </h3>
+                  <p data-i18n="about.feature.grading.body">
+                    Audio interface, microphone, or MIDI input - every onset is
+                    timed against the metronome and color-coded as on time,
+                    early, late, or missed.
+                  </p>
+                </section>
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.score.title">
+                    Editorial score view
+                  </h3>
+                  <p data-i18n="about.feature.score.body">
+                    A clean, engraved-style staff with selectable bars for loop
+                    practice. Read it like you read a method book.
+                  </p>
+                </section>
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.midi.title">MIDI import</h3>
+                  <p data-i18n="about.feature.midi.body">
+                    Bring your own .mid files. Pozzoli, Dante Agostini, Bona,
+                    custom etudes - all play back at any tempo.
+                  </p>
+                </section>
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.reports.title">
+                    Performance reports
+                  </h3>
+                  <p data-i18n="about.feature.reports.body">
+                    A take-by-take summary with score, written feedback, and a
+                    beat timeline you can revisit.
+                  </p>
+                </section>
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.theme.title">
+                    Light and dark, on paper
+                  </h3>
+                  <p data-i18n="about.feature.theme.body">
+                    A warm editorial palette that reads like a magazine and an
+                    inverted dark mode for late-night practice.
+                  </p>
+                </section>
+                <section class="about-feature">
+                  <h3 data-i18n="about.feature.install.title">
+                    No download, no install
+                  </h3>
+                  <p data-i18n="about.feature.install.body">
+                    RhythmCoach runs entirely in your browser. Open the tab,
+                    plug in, practice.
+                  </p>
+                </section>
+              </div>
+
+              <h3 class="about-subtitle" data-i18n="about.for.title">
+                Who it's for
+              </h3>
+              <p data-i18n="about.for.body">
+                Conservatory students preparing solfege exams. Drummers grinding
+                limb independence. Guitarists working on strumming consistency.
+                Music teachers running rhythm dictation in class. Self-taught
+                musicians who want a metronome that actually listens back. If
+                you've ever wished your practice room had a patient, honest ear,
+                this is that ear.
+              </p>
+
+              <h3 class="about-subtitle" data-i18n="about.how.title">
+                How a practice session works
+              </h3>
+              <ol class="about-steps">
+                <li data-i18n="about.how.step1">
+                  Pick a section and an exercise, or import your own MIDI study.
+                </li>
+                <li data-i18n="about.how.step2">
+                  Set the tempo, tolerance window, and input source: audio,
+                  MIDI, or click.
+                </li>
+                <li data-i18n="about.how.step3">
+                  Turn on Loop and click the bars you want to drill.
+                </li>
+                <li data-i18n="about.how.step4">
+                  Press play - RhythmCoach counts you in, listens, and grades
+                  each note in real time.
+                </li>
+                <li data-i18n="about.how.step5">
+                  Read your take report and repeat, or move on to the next
+                  study.
+                </li>
+              </ol>
+            </article>
+
+            <aside class="about-side">
+              <section class="about-contact">
+                <p class="eyebrow" data-i18n="about.contact.title">Contact</p>
+                <p data-i18n="about.contact.body">
+                  Bug report, feature request, lesson plan idea, or just want to
+                  say hi? Write me.
+                </p>
+                <a href="mailto:contact@rhythm-coach.com">
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
+                    ></path>
+                    <polyline points="22,6 12,13 2,6"></polyline>
+                  </svg>
+                  contact@rhythm-coach.com
+                </a>
+              </section>
+
+              <section
+                class="about-keywords"
+                data-i18n-aria-label="about.keywords.title"
+                aria-label="Keywords"
+              >
+                <p class="eyebrow" data-i18n="about.keywords.title">Keywords</p>
+                <div>
+                  <span>rhythm trainer</span>
+                  <span>sight reading</span>
+                  <span>MIDI practice</span>
+                  <span>metronome</span>
+                  <span>solfege</span>
+                  <span>Pozzoli</span>
+                  <span>Dante Agostini</span>
+                  <span>timing accuracy</span>
+                  <span>music education</span>
+                </div>
+              </section>
+            </aside>
+          </section>
+          <footer class="site-footer">
+            <strong>RhythmCoach</strong>
+            <span data-i18n="footer.rights">Todos os direitos reservados.</span>
+          </footer>
+        </div>
+      </section>
+    </div>
+
+    <button id="clickHitBtn" class="click-hit-btn" type="button" hidden>
+      Click
+    </button>
+
+    <div id="timeReportBackdrop" class="time-report-backdrop" hidden></div>
+    <aside
+      id="timeReportPanel"
+      class="time-report-panel"
+      aria-labelledby="timeReportTitle"
+      hidden
+    >
+      <header class="time-report-head">
+        <div>
+          <p class="eyebrow" data-i18n="timeReport.eyebrow">Activity log</p>
+          <h2 id="timeReportTitle" data-i18n="timeReport.title">Time report</h2>
+          <p data-i18n="timeReport.subtitle">
+            Offsets are relative to the expected attack.
+          </p>
+        </div>
+        <button
+          id="closeTimeReportBtn"
+          class="icon-button"
+          type="button"
+          data-i18n-aria-label="button.close"
+          aria-label="Close"
+        >
+          ×
+        </button>
+      </header>
+      <div class="time-report-table-wrap">
+        <table class="time-report-table">
+          <thead>
+            <tr>
+              <th data-i18n="timeReport.col.event">Event</th>
+              <th data-i18n="timeReport.col.offset">Offset</th>
+              <th data-i18n="timeReport.col.note">#</th>
+            </tr>
+          </thead>
+          <tbody id="timeReportRows"></tbody>
+        </table>
+      </div>
+    </aside>
+
+    <!-- ── Study picker modal ───────────────────────────────── -->
+    <div id="studyPickerModal" class="modal-backdrop" hidden>
+      <section
+        class="modal-card study-picker-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studyPickerTitle"
+      >
+        <div class="study-picker-head">
+          <p class="eyebrow" data-i18n="studyPicker.eyebrow">Pick a study</p>
+          <h2 id="studyPickerTitle" data-i18n="studyPicker.title">
+            Select exercise
+          </h2>
+        </div>
+        <div class="study-picker-body">
+          <label class="study-picker-field">
+            <span data-i18n="label.section">Section</span>
+            <select id="sectionInput" class="header-select">
+              <option value="" data-i18n="placeholder.loading">Loading…</option>
+            </select>
+          </label>
+          <label class="study-picker-field">
+            <span data-i18n="label.exercise">Exercise</span>
+            <select id="exerciseInput" class="header-select">
+              <option value="" data-i18n="placeholder.selectSection">
+                Select a section
+              </option>
+            </select>
+          </label>
+          <fieldset class="meter-picker">
+            <legend data-i18n="label.timeSignature">Time signature</legend>
+            <div class="study-picker-options">
+              <button type="button" data-study-meter="2/4">2/4</button>
+              <button type="button" data-study-meter="3/4">3/4</button>
+              <button type="button" data-study-meter="4/4">4/4</button>
+            </div>
+          </fieldset>
+          <fieldset class="length-picker">
+            <legend data-i18n="label.exerciseLength">Exercise length</legend>
+            <div class="study-picker-options">
+              <button type="button" data-study-length="4">4</button>
+              <button type="button" data-study-length="8">8</button>
+              <button type="button" data-study-length="16">16</button>
+              <button type="button" data-study-length="32">32</button>
+            </div>
+          </fieldset>
+        </div>
+        <div class="study-picker-actions">
+          <button
+            id="cancelStudyPickerBtn"
+            class="secondary"
+            type="button"
+            data-i18n="button.cancel"
+          >
+            Cancel
+          </button>
+          <button
+            id="confirmStudyPickerBtn"
+            class="primary"
+            type="button"
+            data-i18n="button.confirm"
+          >
+            Confirm
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── Take summary modal ───────────────────────────────── -->
+    <div id="takeSummaryModal" class="modal-backdrop" hidden>
+      <section
+        class="modal-card take-summary-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="takeSummaryTitle"
+      >
+        <p class="eyebrow" data-i18n="summary.eyebrow">Take complete</p>
+        <h2 id="takeSummaryTitle" class="take-summary-title"></h2>
+        <div class="take-score-row">
+          <strong id="takeScoreValue" class="take-score-value">--</strong>
+          <span class="take-score-total">/100</span>
+        </div>
+        <p id="takeSummaryPhrase" class="take-summary-phrase"></p>
+        <div class="performance-panel take-modal-performance">
+          <div class="performance-title" data-i18n="performance.lastTake">
+            Performance - last take
+          </div>
+          <div
+            id="modalPerformanceChart"
+            class="performance-chart"
+            data-performance-chart
+            aria-label="Performance timeline"
+          ></div>
+          <div class="performance-legend" aria-hidden="true">
+            <span
+              ><i class="legend-dot hit"></i
+              ><span data-i18n="metric.onTime">On time</span></span
+            >
+            <span
+              ><i class="legend-dot early"></i
+              ><span data-i18n="metric.early">Early</span></span
+            >
+            <span
+              ><i class="legend-dot late"></i
+              ><span data-i18n="performance.late">Late</span></span
+            >
+            <span
+              ><i class="legend-dot miss"></i
+              ><span data-i18n="performance.miss">Miss</span></span
+            >
+          </div>
+        </div>
+        <div class="take-summary-grid">
+          <span>
+            <small data-i18n="metric.onTime">On time</small>
+            <strong id="summaryHitCount" class="stat-good">0</strong>
+          </span>
+          <span>
+            <small data-i18n="metric.early">Early</small>
+            <strong id="summaryEarlyCount" class="stat-warn">0</strong>
+          </span>
+          <span>
+            <small data-i18n="performance.late">Late</small>
+            <strong id="summaryLateCount" class="stat-bad">0</strong>
+          </span>
+          <span>
+            <small data-i18n="performance.miss">Miss</small>
+            <strong id="summaryMissCount" class="stat-bad">0</strong>
+          </span>
+        </div>
+        <div class="take-summary-actions">
+          <button
+            id="closeTakeSummaryBtn"
+            class="secondary"
+            type="button"
+            data-i18n="button.close"
+          >
+            Close
+          </button>
+          <button
+            id="repeatTakeBtn"
+            class="secondary action-with-icon"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span data-i18n="button.repeat">Repeat</span>
+          </button>
+          <button
+            id="nextExerciseBtn"
+            class="primary action-with-icon"
+            type="button"
+          >
+            <span data-i18n="button.next">Next</span>
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── Hidden functional controls (read by JS, not visible) ── -->
+    <div hidden aria-hidden="true">
+      <input
+        id="loopStartInput"
+        type="number"
+        min="1"
+        value="1"
+        tabindex="-1"
+      />
+      <input id="loopEndInput" type="number" min="1" value="1" tabindex="-1" />
+      <p id="loopSummary">Selection: full exercise</p>
+    </div>
+
+    <!-- ── Input settings modal ──────────────────────────────── -->
+    <div id="inputSettingsModal" class="modal-backdrop" hidden>
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inputSettingsTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow" data-i18n="label.inputSource">Input source</p>
+            <h2 id="inputSettingsTitle">Configure MIDI</h2>
+          </div>
+          <button
+            id="closeInputSettingsBtn"
+            class="icon-button"
+            type="button"
+            data-i18n-aria-label="button.close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div
+          class="source-tabs"
+          role="group"
+          data-i18n-aria-label="aria.inputSource"
+          aria-label="Input source"
+        >
+          <button class="source-tab active" data-source="midi" type="button">
+            MIDI
+          </button>
+          <button
+            class="source-tab"
+            data-source="audio"
+            type="button"
+            data-i18n="source.audio"
+          >
+            Audio
+          </button>
+          <button
+            class="source-tab"
+            data-source="click"
+            type="button"
+            data-i18n="source.click"
+          >
+            Click
+          </button>
+        </div>
+
+        <div class="input-settings-pane" data-settings-source="midi">
+          <div class="status-row">
+            <span
+              id="midiStatus"
+              class="status-pill idle"
+              data-i18n="status.notConnected"
+              >Not connected</span
+            >
+            <button id="midiBtn" class="toggle-button activate" type="button">
+              Enable MIDI
+            </button>
+          </div>
+          <label>
+            <span data-i18n="label.midiInput">MIDI input</span>
+            <select id="midiDeviceSelect">
+              <option value="" data-i18n="placeholder.activateMidi">
+                Enable MIDI to list devices
+              </option>
+            </select>
+          </label>
+          <button
+            id="midiRefreshBtn"
+            class="secondary"
+            type="button"
+            data-i18n="input.refreshDevices"
+          >
+            Refresh devices
+          </button>
+          <button
+            id="learnBtn"
+            class="secondary"
+            type="button"
+            data-i18n="input.midiLearn"
+          >
+            MIDI Learn
+          </button>
+          <p id="learnedNote" class="small-text" data-i18n="input.triggerAny">
+            Trigger: any key, pad, or CC
+          </p>
+          <p id="midiLastMessage" class="small-text">Last message: --</p>
+          <label>
+            <span data-i18n="label.latency">Latency compensation</span>
+            <input
+              id="midiLatencyInput"
+              type="range"
+              min="-150"
+              max="150"
+              value="0"
+            />
+            <span id="midiLatencyValue" class="inline-value">0 ms</span>
+          </label>
+        </div>
+
+        <div class="input-settings-pane" data-settings-source="audio" hidden>
+          <label>
+            <span data-i18n="label.device">Device</span>
+            <select id="audioDeviceSelect">
+              <option value="" data-i18n="placeholder.systemDefault">
+                System default
+              </option>
+            </select>
+          </label>
+          <div class="status-row">
+            <span
+              id="audioStatus"
+              class="status-pill idle"
+              data-i18n="status.disabled"
+              >Disabled</span
+            >
+            <button id="audioBtn" class="toggle-button activate" type="button">
+              Enable audio
+            </button>
+          </div>
+          <label>
+            <span data-i18n="label.inputGain">Input gain</span>
+            <input
+              id="audioSensitivity"
+              type="range"
+              min="-24"
+              max="24"
+              step="1"
+              value="0"
+            />
+            <span id="audioGainValue" class="inline-value">0 dB</span>
+          </label>
+          <div class="audio-meter" aria-hidden="true">
+            <div class="audio-meter-track">
+              <span id="audioLevelBar" class="audio-meter-fill"></span>
+            </div>
+            <div class="audio-meter-scale">
+              <span data-i18n="meter.low">low</span>
+              <span data-i18n="meter.ok">ok</span>
+              <span data-i18n="meter.hot">hot</span>
+            </div>
+          </div>
+          <p id="audioLevelText" class="small-text" data-i18n="meter.waiting">
+            Audio level: waiting for signal
+          </p>
+        </div>
+
+        <div class="input-settings-pane" data-settings-source="click" hidden>
+          <div class="status-row">
+            <span
+              id="clickStatus"
+              class="status-pill live"
+              data-i18n="status.enabled"
+              >Active</span
+            >
+          </div>
+          <p
+            class="small-text"
+            data-click-input-hint
+            data-i18n="input.clickHint"
+          >
+            Use the on-screen button during the exercise.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── Tempo settings modal ─────────────────────────────── -->
+    <div id="tempoSettingsModal" class="modal-backdrop" hidden>
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tempoSettingsTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow" data-i18n="settings.eyebrow">Rhythm Coach</p>
+            <h2 id="tempoSettingsTitle">Tempo &amp; Tolerance</h2>
+          </div>
+          <button
+            id="closeTempoSettingsBtn"
+            class="icon-button"
+            type="button"
+            data-i18n-aria-label="button.close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="settings-section">
+          <label>
+            <span data-i18n="label.bpm">BPM</span>
+            <input id="bpmInput" type="range" min="40" max="220" value="92" />
+            <span id="bpmValue" class="inline-value strong-value">92 BPM</span>
+          </label>
+          <div
+            class="bpm-presets"
+            data-i18n-aria-label="aria.bpmPresets"
+            aria-label="BPM presets"
+          >
+            <button class="bpmPreset" data-bpm="60">60</button>
+            <button class="bpmPreset" data-bpm="80">80</button>
+            <button class="bpmPreset active" data-bpm="92">92</button>
+            <button class="bpmPreset" data-bpm="120">120</button>
+            <button class="bpmPreset" data-bpm="160">160</button>
+          </div>
+          <label>
+            <span data-i18n="label.tolerance">Tolerance</span>
+            <input
+              id="toleranceInput"
+              type="range"
+              min="20"
+              max="120"
+              value="55"
+            />
+            <span id="toleranceValue" class="inline-value">55 ms</span>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── App settings modal ───────────────────────────────── -->
+    <div id="appSettingsModal" class="modal-backdrop" hidden>
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="appSettingsTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow" data-i18n="settings.eyebrow">Rhythm Coach</p>
+            <h2 id="appSettingsTitle" data-i18n="settings.title">Settings</h2>
+          </div>
+          <button
+            id="closeAppSettingsBtn"
+            class="icon-button"
+            type="button"
+            data-i18n-aria-label="button.close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="label.exampleSound">Example sound</h3>
+          <label>
+            <span data-i18n="label.instrument">Instrument</span>
+            <select id="demoInstrumentSelect">
+              <option value="click">Click</option>
+              <option value="piano" selected data-i18n="option.piano">
+                Piano
+              </option>
+              <option value="bass" data-i18n="option.bass">Bass</option>
+              <option value="guitar" data-i18n="option.guitar">Guitar</option>
+              <option value="pad" data-i18n="option.pad">Pad</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="label.demoVolume">Example volume</span>
+            <input
+              id="demoVolumeInput"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.55"
+            />
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="label.metronomeSound">Metronome sound</h3>
+          <label>
+            <span data-i18n="label.metronomeVolume">Metronome volume</span>
+            <input
+              id="clickVolumeInput"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.42"
+            />
+          </label>
+          <label>
+            <span data-i18n="label.metronomeSound">Metronome sound</span>
+            <select id="clickSoundSelect">
+              <option value="wood" selected data-i18n="option.wood">
+                Wood block
+              </option>
+              <option value="cowbell" data-i18n="option.cowbell">
+                Cowbell
+              </option>
+            </select>
+          </label>
+          <label class="inline-check">
+            <input id="keepMetronomeInput" type="checkbox" checked />
+            <span data-i18n="label.keepMetronome"
+              >Keep metronome during response</span
+            >
+          </label>
+          <label class="inline-check">
+            <input id="listenMetronomeInput" type="checkbox" checked />
+            <span data-i18n="label.listenMetronome"
+              >Play metronome while listening</span
+            >
+          </label>
+          <label class="inline-check">
+            <input id="midiFeedbackInput" type="checkbox" checked />
+            <span data-i18n="label.midiFeedback">MIDI audio feedback</span>
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="label.profile">Profile</h3>
+          <p id="profileStatus" class="small-text">Local profile active</p>
+          <p
+            id="progressSummary"
+            class="small-text"
+            data-i18n="status.noSavedSession"
+          >
+            No saved sessions yet
+          </p>
+          <button
+            id="resetStatsBtn"
+            class="danger-button"
+            type="button"
+            data-i18n="settings.resetStats"
+          >
+            Reset statistics
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./src/app.js?v=20260518-click-audio1"></script>
+
+    <!-- Rail interactivity + theme toggle (runs after HTML is parsed) -->
+    <script>
+      // ── Theme toggle ────────────────────────────────────────
+      const _html = document.documentElement;
+      const _themeBtn = document.getElementById("themeToggleBtn");
+      const _themeLabel = document.getElementById("themeLabel");
+      const _themeIcon = document.getElementById("themeIcon");
+
+      function _applyTheme(theme) {
+        _html.dataset.theme = theme;
+        localStorage.setItem("rc-theme", theme);
+        _themeLabel.textContent = theme === "dark" ? "Dark" : "Light";
+        const dark = theme === "dark";
+        _themeIcon.innerHTML = dark
+          ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+          : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>';
+      }
+
+      _applyTheme(localStorage.getItem("rc-theme") || "light");
+      _themeBtn.addEventListener("click", () =>
+        _applyTheme(_html.dataset.theme === "dark" ? "light" : "dark"),
+      );
+
+      // ── Rail → modals ───────────────────────────────────────
+      document.getElementById("railBpmBtn").addEventListener("click", () => {
+        document.getElementById("tempoSettingsModal").hidden = false;
+      });
+      document.getElementById("railTolBtn").addEventListener("click", () => {
+        document.getElementById("tempoSettingsModal").hidden = false;
+      });
+      document.getElementById("railInputBtn").addEventListener("click", () => {
+        document.getElementById("inputSettingsModal").hidden = false;
+      });
+
+      // ── Rail value mirrors ──────────────────────────────────
+      const _bpmIn = document.getElementById("bpmInput");
+      const _tolIn = document.getElementById("toleranceInput");
+      const _railBpm = document.getElementById("railBpmDisplay");
+      const _railTol = document.getElementById("railTolDisplay");
+      const _railInput = document.getElementById("railInputDisplay");
+
+      function _syncRailBpm() {
+        _railBpm.textContent = _bpmIn.value;
+      }
+      function _syncRailTol() {
+        _railTol.textContent = _tolIn.value;
+      }
+
+      _bpmIn.addEventListener("input", _syncRailBpm);
+      _tolIn.addEventListener("input", _syncRailTol);
+
+      // Source tab label sync
+      document.querySelectorAll(".source-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          _railInput.textContent = tab.textContent.trim();
+        });
+      });
+
+      // Init after module app.js runs (module scripts are deferred)
+      setTimeout(() => {
+        _syncRailBpm();
+        _syncRailTol();
+        const active = document.querySelector(".source-tab.active");
+        if (active) _railInput.textContent = active.textContent.trim();
+      }, 0);
+
+      // ── Phase display mirror ────────────────────────────────
+      const _stage = document.getElementById("stage");
+      const _phaseDisplay = document.querySelector(".phase-display");
+      new MutationObserver(() => {
+        _phaseDisplay.dataset.phase = _stage.dataset.phase || "idle";
+      }).observe(_stage, { attributes: true, attributeFilter: ["data-phase"] });
+
+      // ── Compact toolbar drawer ──────────────────────────────
+      const _toolbarDrawer = document.getElementById("toolbarDrawer");
+      const _toolbarBackdrop = document.getElementById("toolbarDrawerBackdrop");
+      const _openToolbarMenuBtn = document.getElementById("openToolbarMenuBtn");
+      const _closeToolbarMenuBtn = document.getElementById(
+        "closeToolbarMenuBtn",
+      );
+      const _toolbarCopy = {
+        en: { title: "Menu", open: "Open menu", close: "Close menu" },
+        "pt-BR": { title: "Menu", open: "Abrir menu", close: "Fechar menu" },
+        es: { title: "Menú", open: "Abrir menú", close: "Cerrar menú" },
+      };
+
+      function _syncToolbarMenuCopy() {
+        const locale =
+          localStorage.getItem("rhythm-coach.locale") ||
+          document.documentElement.lang ||
+          "en";
+        const copy = _toolbarCopy[locale] || _toolbarCopy.en;
+        document
+          .querySelectorAll("[data-toolbar-menu-title]")
+          .forEach((node) => {
+            node.textContent = copy.title;
+          });
+        _openToolbarMenuBtn.setAttribute("aria-label", copy.open);
+        _closeToolbarMenuBtn.setAttribute("aria-label", copy.close);
+      }
+
+      function _setToolbarDrawer(open) {
+        _toolbarDrawer.classList.toggle("is-open", open);
+        _toolbarBackdrop.hidden = !open;
+        _openToolbarMenuBtn.setAttribute("aria-expanded", String(open));
+        document.body.classList.toggle("toolbar-drawer-open", open);
+      }
+
+      _openToolbarMenuBtn.addEventListener("click", () =>
+        _setToolbarDrawer(true),
+      );
+      _closeToolbarMenuBtn.addEventListener("click", () =>
+        _setToolbarDrawer(false),
+      );
+      _toolbarBackdrop.addEventListener("click", () =>
+        _setToolbarDrawer(false),
+      );
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") _setToolbarDrawer(false);
+      });
+      setTimeout(_syncToolbarMenuCopy, 0);
+    </script>
+  </body>
+</html>

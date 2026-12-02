@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rhythm Tapping Task</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+        color: #111;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        padding: 20px 16px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 12px;
+      }
+      fieldset {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin: 0 0 14px;
+        max-width: 760px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 8px 16px;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+      }
+      input {
+        font: inherit;
+        padding: 4px 8px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        width: 110px;
+      }
+      input[type="checkbox"] {
+        width: auto;
+      }
+      button {
+        font: inherit;
+        padding: 8px 14px;
+        border: 1px solid #bbb;
+        border-radius: 6px;
+        background: #f6f6f6;
+        cursor: pointer;
+        margin: 0 6px 6px 0;
+      }
+      button.primary {
+        background: #2f5bd3;
+        border-color: #2f5bd3;
+        color: #fff;
+      }
+      #trial {
+        display: none;
+      }
+      #staff {
+        display: block;
+      }
+      #status {
+        margin-top: 16px;
+        font-size: 17px;
+        min-height: 1.5em;
+      }
+      #saved {
+        color: #555;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- ── Setup screen (researcher) ── -->
+      <section id="setup">
+        <h1>Rhythm Tapping Task</h1>
+        <fieldset>
+          <legend>Session</legend>
+          <div class="grid">
+            <label>Participant ID <input id="participant" value="P01" /></label>
+            <label
+              >Phrases in set
+              <input id="nPhrases" type="number" min="1" value="24"
+            /></label>
+            <label
+              >Bars per phrase
+              <input id="bars" type="number" min="1" max="16" value="4"
+            /></label>
+            <label
+              >Tempo (BPM)
+              <input id="bpm" type="number" min="30" max="240" value="80"
+            /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Scoring and display</legend>
+          <div class="grid">
+            <label
+              >On-time window ± ms
+              <input id="windowMs" type="number" min="1" value="80"
+            /></label>
+            <label
+              >Keyboard latency ms
+              <input id="latencyMs" type="number" value="0"
+            /></label>
+            <label
+              >Metronome during phrase
+              <input id="metronome" type="checkbox" checked
+            /></label>
+            <label
+              >Show beat line <input id="cursor" type="checkbox" checked
+            /></label>
+          </div>
+        </fieldset>
+        <button class="primary" id="startBtn">Start session</button>
+        <button id="practiceBtn">Practice trial</button>
+        <br />
+        <button id="dlTrials">Download trials.csv</button>
+        <button id="dlNotes">Download notes.csv</button>
+        <button id="dlTaps">Download taps.csv</button>
+        <button id="dlJson">Download all (JSON)</button>
+        <button id="clearBtn">Clear saved data</button>
+        <div id="saved"></div>
+      </section>
+
+      <!-- ── Trial screen (participant) ── -->
+      <section id="trial">
+        <svg id="staff"></svg>
+        <div id="status"></div>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      // ═══ 1. Phrases ═══════════════════════════════════════════════════
+      // Tokens: q/h/w = quarter/half/whole note; a trailing r makes it a rest. Each bar adds to 4 beats.
+      const BAR_PATTERNS = [
+        "q q q q",
+        "h q q",
+        "q q h",
+        "h h",
+        "w",
+        "q h q",
+        "qr q q q",
+        "q q qr q",
+        "h qr q",
+        "q q hr",
+        "hr h",
+        "qr q h",
+        "h hr",
+        "q qr h",
+      ];
+      const LENGTH = { q: 1, h: 2, w: 4 };
+      const NAME = { q: "quarter", h: "half", w: "whole" };
+
+      // Seeded random numbers, so phrase 7 is the same phrase for every participant.
+      function seededRandom(text) {
+        let a = 0;
+        for (const c of text) a = Math.imul(a ^ c.charCodeAt(0), 2654435761);
+        return () => {
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // A symbol is { bar, beat, len, rest, type }. beat counts from 0 at the first downbeat.
+      function makePhrase(id, bars) {
+        const rand = seededRandom(`phrase-${id}-${bars}`);
+        const symbols = [];
+        let beat = 0;
+        for (let bar = 0; bar < bars; bar++) {
+          for (const token of BAR_PATTERNS[
+            Math.floor(rand() * BAR_PATTERNS.length)
+          ].split(" ")) {
+            const rest = token.endsWith("r"),
+              len = LENGTH[token[0]];
+            symbols.push({
+              bar,
+              beat,
+              len,
+              rest,
+              type: NAME[token[0]] + (rest ? " rest" : ""),
+            });
+            beat += len;
+          }
+        }
+        return { id, symbols };
+      }
+
+      // ═══ 2. Drawing: 4 bars per line, x position proportional to beat ═══
+      // Each beat owns a slot of equal width. A symbol sits in the middle of the slot where it
+      // starts, and barlines sit on the slot edges between bars, so they never touch a symbol
+      // and x stays proportional to time. 4 bars fill the window; longer phrases wrap onto
+      // further lines below, each line starting with its own clef.
+      const BARS_PER_LINE = 4,
+        BEATS_PER_LINE = 16;
+      const LEFT = 70, // x where the first slot starts (after clef and time signature)
+        RIGHT = 24;
+      const FIRST_STAFF_Y = 70,
+        LINE_GAP = 140; // y of the first staff line, distance between lines
+      const COLORS = {
+        on: "#1f9d55",
+        early: "#d97706",
+        late: "#c2410c",
+        missed: "#b91c1c",
+        "tapped in rest": "#b91c1c",
+      };
+
+      function makeLayout(bars) {
+        const width = Math.min(
+          1600,
+          Math.max(600, document.documentElement.clientWidth - 32),
+        );
+        const lines = Math.ceil(bars / BARS_PER_LINE);
+        return {
+          bars,
+          width,
+          lines,
+          beatPx: (width - LEFT - RIGHT) / BEATS_PER_LINE,
+          height: FIRST_STAFF_Y + (lines - 1) * LINE_GAP + 50,
+        };
+      }
+
+      // Where a beat sits on the drawing: which line (0-based) and its x / y.
+      // x is the middle of the beat's slot, so beat 0 is half a slot after the line start.
+      function position(beat, layout) {
+        const line = Math.max(
+          0,
+          Math.min(Math.floor(beat / BEATS_PER_LINE), layout.lines - 1),
+        );
+        return {
+          line,
+          x: LEFT + (beat - line * BEATS_PER_LINE + 0.5) * layout.beatPx,
+          y: FIRST_STAFF_Y + line * LINE_GAP,
+        };
+      }
+      // Where a symbol is drawn. Same as its beat position, except a whole rest, which by
+      // convention is centred in its bar.
+      function symbolPosition(sym, layout) {
+        const p = position(sym.beat, layout);
+        if (sym.type === "whole rest")
+          p.x = LEFT + (sym.beat - p.line * BEATS_PER_LINE + 2) * layout.beatPx;
+        return p;
+      }
+      // x of the barline between bar b and b+1 on a line (b counted from the line start).
+      const barlineX = (b, layout) => LEFT + b * 4 * layout.beatPx;
+      const barsOnLine = (line, layout) =>
+        Math.min(BARS_PER_LINE, layout.bars - line * BARS_PER_LINE);
+      const lineEndX = (line, layout) =>
+        barlineX(barsOnLine(line, layout), layout);
+
+      function drawStaff(phrase, layout, verdicts = []) {
+        let s = "";
+        for (let line = 0; line < layout.lines; line++) {
+          const y = FIRST_STAFF_Y + line * LINE_GAP,
+            end = lineEndX(line, layout);
+          s += `<line x1="10" x2="${end}" y1="${y}" y2="${y}" stroke="#111" stroke-width="1.5"/>`;
+          s += `<rect x="16" y="${y - 12}" width="4" height="24"/><rect x="25" y="${y - 12}" width="4" height="24"/>`; // percussion clef
+          if (line === 0)
+            s +=
+              `<text x="44" y="${y - 3}" font-size="20" font-weight="700" font-family="serif">4</text>` +
+              `<text x="44" y="${y + 18}" font-size="20" font-weight="700" font-family="serif">4</text>`;
+          const barsHere = barsOnLine(line, layout);
+          for (let b = 1; b <= barsHere; b++) {
+            const x = barlineX(b, layout),
+              last = line * BARS_PER_LINE + b === layout.bars;
+            // Final barline: thin line then thick line, ending exactly where the staff ends.
+            s += last
+              ? `<line x1="${x - 9}" x2="${x - 9}" y1="${y - 20}" y2="${y + 20}" stroke="#111" stroke-width="1.5"/>` +
+                `<rect x="${x - 5}" y="${y - 20}" width="5" height="40"/>`
+              : `<line x1="${x}" x2="${x}" y1="${y - 20}" y2="${y + 20}" stroke="#111" stroke-width="1.5"/>`;
+          }
+        }
+        phrase.symbols.forEach((sym, i) => {
+          const p = symbolPosition(sym, layout),
+            color = COLORS[verdicts[i]] || "#111";
+          s += `<g fill="${color}" stroke="${color}">${glyph(sym, p.x, p.y)}</g>`;
+        });
+        s += `<line id="cursorLine" stroke="#2f5bd3" stroke-width="2" visibility="hidden"/>`;
+        const svg = $("staff");
+        svg.setAttribute("width", layout.width);
+        svg.setAttribute("height", layout.height);
+        svg.innerHTML = s;
+      }
+
+      function glyph(sym, x, y) {
+        const head = (filled) =>
+          `<ellipse cx="${x}" cy="${y}" rx="7" ry="5" transform="rotate(-20 ${x} ${y})" ` +
+          (filled ? 'stroke="none"' : 'fill="none" stroke-width="2"') +
+          "/>";
+        const stem = `<line x1="${x + 6.5}" x2="${x + 6.5}" y1="${y - 2}" y2="${y - 38}" stroke-width="1.5"/>`;
+        switch (sym.type) {
+          case "quarter":
+            return head(true) + stem;
+          case "half":
+            return head(false) + stem;
+          case "whole":
+            return `<ellipse cx="${x}" cy="${y}" rx="9" ry="5.5" fill="none" stroke-width="2.5"/>`;
+          case "whole rest":
+            return `<rect x="${x - 8}" y="${y}" width="16" height="6" stroke="none"/>`; // hangs below the line
+          case "half rest":
+            return `<rect x="${x - 8}" y="${y - 6}" width="16" height="6" stroke="none"/>`; // sits on the line
+          case "quarter rest":
+            // Zigzag with a thick middle stroke and a hook at the bottom, centred on the line.
+            return (
+              `<path d="M${x - 2.5} ${y - 15} L${x + 3.5} ${y - 7.5} L${x - 1.5} ${y - 1} L${x + 4} ${y + 6} ` +
+              `C${x - 1} ${y + 3} ${x - 5} ${y + 8} ${x + 0.5} ${y + 14}" fill="none" stroke-width="2.2" ` +
+              `stroke-linecap="round" stroke-linejoin="round"/>` +
+              `<path d="M${x + 3.5} ${y - 7.5} L${x - 1.5} ${y - 1}" stroke-width="4.5" stroke-linecap="round"/>`
+            );
+        }
+      }
+
+      // ═══ 3. Audio and the clock ═══════════════════════════════════════
+      // Everything is stored on the performance.now() clock (ms, with sub-millisecond decimals).
+      // Clicks are scheduled on the audio clock, so audioToPerf() converts using the time the sound
+      // actually leaves the speakers.
+      let ac = null,
+        sounds = [];
+
+      function click(time, accent) {
+        const osc = ac.createOscillator(),
+          gain = ac.createGain();
+        osc.frequency.value = accent ? 1500 : 1000;
+        gain.gain.setValueAtTime(0.3, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(time);
+        osc.stop(time + 0.05);
+        sounds.push(osc);
+      }
+
+      function audioToPerf(audioTime) {
+        const ts = ac.getOutputTimestamp?.();
+        if (!ts?.performanceTime)
+          return performance.now() + (audioTime - ac.currentTime) * 1000;
+        return ts.performanceTime + (audioTime - ts.contextTime) * 1000;
+      }
+      const ms = (v) =>
+        v === null || v === undefined ? null : Math.round(v * 10) / 10; // keep 0.1 ms
+      const toEpoch = (perfMs) => ms(performance.timeOrigin + perfMs); // Unix ms, for syncing with other recordings
+
+      // ═══ 4. Session and trial flow ════════════════════════════════════
+      // state: 'setup' → 'ready' (phrase shown, waiting for Space) → 'running' → 'done' → next 'ready' …
+      let state = "setup",
+        cfg = null,
+        session = null,
+        trial = null,
+        lockedUntil = 0;
+
+      function readSettings() {
+        const num = (id) => Number($(id).value);
+        return {
+          participant: $("participant").value.trim() || "P00",
+          nPhrases: num("nPhrases"),
+          bars: Math.max(1, Math.min(16, num("bars") || 4)),
+          bpm: num("bpm"),
+          windowMs: num("windowMs"),
+          latencyMs: num("latencyMs"),
+          metronome: $("metronome").checked,
+          cursor: $("cursor").checked,
+        };
+      }
+
+      function startSession(practice) {
+        cfg = readSettings();
+        const ids = Array.from({ length: cfg.nPhrases }, (_, i) => i + 1);
+        const rand = seededRandom("order-" + cfg.participant); // same order if the participant restarts
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+        session = {
+          id: new Date().toISOString(),
+          practice,
+          order: practice ? [1000 + Math.floor(Math.random() * 9000)] : ids,
+          pos: 0,
+          attempt: 1,
+        };
+        $("setup").style.display = "none";
+        $("trial").style.display = "block";
+        showReady();
+      }
+
+      function showReady() {
+        state = "ready";
+        const phrase = makePhrase(session.order[session.pos], cfg.bars);
+        trial = {
+          phrase,
+          layout: makeLayout(cfg.bars),
+          displayedPerf: performance.now(),
+          taps: [],
+        };
+        drawStaff(phrase, trial.layout);
+        const label = session.practice
+          ? "Practice"
+          : `Trial ${session.pos + 1} of ${session.order.length}`;
+        $("status").textContent =
+          `${label}${session.attempt > 1 ? " (retry)" : ""}. Press Space to start.`;
+      }
+
+      function startTrial() {
+        state = "running";
+        ac ??= new AudioContext();
+        ac.resume();
+        const beatS = 60 / cfg.bpm,
+          countIn = ac.currentTime + 0.5,
+          beats = 4 + cfg.bars * 4;
+        for (let b = 0; b < beats; b++)
+          if (b < 4 || cfg.metronome) click(countIn + b * beatS, b % 4 === 0);
+        Object.assign(trial, {
+          countInAudio: countIn,
+          downbeatAudio: countIn + 4 * beatS,
+        });
+        trial.timer = setTimeout(
+          () => endTrial("complete"),
+          (0.5 + (beats + 1) * beatS) * 1000,
+        );
+        $("status").textContent = "";
+        requestAnimationFrame(moveCursor);
+      }
+
+      // The beat line moves at a constant speed along each line and drops to the next line on its downbeat.
+      function moveCursor() {
+        if (state !== "running") return;
+        if (cfg.cursor) {
+          const beat =
+            (performance.now() - audioToPerf(trial.downbeatAudio)) /
+            (60000 / cfg.bpm);
+          const p = position(
+            Math.max(0, Math.min(beat, cfg.bars * 4)),
+            trial.layout,
+          );
+          // In the last half-beat of a line, stop at that line's end barline.
+          const x = Math.min(p.x, lineEndX(p.line, trial.layout));
+          const line = $("cursorLine");
+          line.setAttribute("x1", x);
+          line.setAttribute("x2", x);
+          line.setAttribute("y1", p.y - 45);
+          line.setAttribute("y2", p.y + 30);
+          line.setAttribute("visibility", "visible");
+        }
+        requestAnimationFrame(moveCursor);
+      }
+
+      function endTrial(status) {
+        clearTimeout(trial.timer);
+        sounds.forEach((s) => {
+          try {
+            s.stop();
+          } catch {}
+        });
+        sounds = [];
+        state = "done";
+        lockedUntil = performance.now() + 600; // ignore a stray Space right after the phrase ends
+        const record = buildRecord(status);
+        saveRecord(record);
+        drawStaff(
+          trial.phrase,
+          trial.layout,
+          record.symbols.map((s) => s.verdict),
+        );
+        const canRetry = session.attempt < 2;
+        $("status").textContent =
+          `${status === "aborted" ? "Stopped. " : ""}On time ${record.on}/${record.n_notes}, ` +
+          `mean offset ${record.mean_offset_ms ?? "–"} ms, missed ${record.missed}, extra ${record.extra}. ` +
+          `Space = next${canRetry ? ", R = retry" : ""}, Esc = end session.`;
+      }
+
+      function next(retry) {
+        if (retry) session.attempt++;
+        else {
+          session.pos++;
+          session.attempt = 1;
+        }
+        if (session.pos >= session.order.length) return endSession();
+        showReady();
+      }
+
+      function endSession() {
+        state = "setup";
+        if (trial?.timer) clearTimeout(trial.timer);
+        sounds.forEach((s) => {
+          try {
+            s.stop();
+          } catch {}
+        });
+        $("trial").style.display = "none";
+        $("setup").style.display = "block";
+        updateSavedCount();
+      }
+
+      // Space is the only response key. R and Esc are for the researcher.
+      addEventListener("keydown", (e) => {
+        if (state === "setup") return;
+        if (e.code === "Space") e.preventDefault();
+        if (e.repeat || performance.now() < lockedUntil) return;
+        if (e.code === "Escape")
+          return state === "running" ? endTrial("aborted") : endSession();
+        if (state === "ready" && e.code === "Space") startTrial();
+        else if (state === "running" && e.code === "Space")
+          trial.taps.push(e.timeStamp);
+        else if (state === "done" && e.code === "Space") next(false);
+        else if (state === "done" && e.code === "KeyR" && session.attempt < 2)
+          next(true);
+      });
+
+      // Re-fit the staff if the window changes size while a phrase is waiting to start.
+      addEventListener("resize", () => {
+        if (state === "ready") {
+          trial.layout = makeLayout(cfg.bars);
+          drawStaff(trial.phrase, trial.layout);
+        }
+      });
+
+      // ═══ 5. Scoring ═══════════════════════════════════════════════════
+      // Two ranges per note, both in ms from the first downbeat:
+      //   hit window: expected ± windowMs. A matched tap inside it is "on", outside it "early"/"late".
+      //   zone:       from halfway through the previous symbol to halfway through this one. Taps in
+      //               the zone belong to this symbol; the closest one is matched, the rest are extra.
+      // Any tap inside a rest's zone is an error ("tapped in rest").
+      function score(symbols, tapsMs, beatMs, windowMs) {
+        const tapInfo = tapsMs.map((t) => ({
+          symbol: null,
+          role: t < -beatMs / 2 ? "count-in" : "extra",
+        }));
+        const results = symbols.map((sym, i) => {
+          const at = sym.beat * beatMs;
+          const zoneStart =
+              at - ((i > 0 ? symbols[i - 1].len : 1) * beatMs) / 2,
+            zoneEnd = at + (sym.len * beatMs) / 2;
+          const zone = tapsMs
+            .map((t, k) => k)
+            .filter((k) => tapsMs[k] >= zoneStart && tapsMs[k] < zoneEnd);
+          zone.forEach((k) => (tapInfo[k].symbol = i));
+          const base = {
+            expected_ms: sym.rest ? null : at,
+            window_start_ms: sym.rest ? null : at - windowMs,
+            window_end_ms: sym.rest ? null : at + windowMs,
+            zone_start_ms: zoneStart,
+            zone_end_ms: zoneEnd,
+          };
+          if (sym.rest)
+            return {
+              ...base,
+              tap_ms: null,
+              offset_ms: null,
+              verdict: zone.length ? "tapped in rest" : "ok",
+              extra_taps: zone.length,
+            };
+          if (!zone.length)
+            return {
+              ...base,
+              tap_ms: null,
+              offset_ms: null,
+              verdict: "missed",
+              extra_taps: 0,
+            };
+          const best = zone.reduce((a, b) =>
+            Math.abs(tapsMs[b] - at) < Math.abs(tapsMs[a] - at) ? b : a,
+          );
+          tapInfo[best].role = "matched";
+          const offset = tapsMs[best] - at; // negative = early
+          return {
+            ...base,
+            tap_ms: tapsMs[best],
+            offset_ms: offset,
+            tap_index: best,
+            verdict:
+              Math.abs(offset) <= windowMs
+                ? "on"
+                : offset < 0
+                  ? "early"
+                  : "late",
+            extra_taps: zone.length - 1,
+          };
+        });
+        return { results, tapInfo };
+      }
+
+      // ═══ 6. Data records ══════════════════════════════════════════════
+      // One record per attempt. All times keep 0.1 ms.
+      //   *_ms        relative to the first downbeat (beat 1 of bar 1), latency-corrected
+      //   *_epoch_ms  Unix ms on the same clock, for lining up with other recordings
+      // Positions are viewport CSS px at the end of the trial.
+      function buildRecord(status) {
+        const beatMs = 60000 / cfg.bpm,
+          downbeatPerf = audioToPerf(trial.downbeatAudio),
+          L = trial.layout;
+        const tapsMs = trial.taps.map((t) => t - downbeatPerf - cfg.latencyMs);
+        const toEpochRel = (relMs) =>
+          relMs === null ? null : toEpoch(downbeatPerf + relMs);
+        const { results, tapInfo } = score(
+          trial.phrase.symbols,
+          tapsMs,
+          beatMs,
+          cfg.windowMs,
+        );
+        const box = $("staff").getBoundingClientRect();
+        const pos = trial.phrase.symbols.map((s) => symbolPosition(s, L));
+
+        const symbols = trial.phrase.symbols.map((s, i) => {
+          const r = results[i],
+            p = pos[i],
+            prev = pos[i - 1],
+            next = pos[i + 1];
+          const left = prev && prev.line === p.line ? (prev.x + p.x) / 2 : LEFT;
+          const right =
+            next && next.line === p.line
+              ? (p.x + next.x) / 2
+              : lineEndX(p.line, L);
+          return {
+            symbol_index: i,
+            bar: s.bar + 1,
+            beat: s.beat,
+            type: s.type,
+            is_rest: s.rest,
+            verdict: r.verdict,
+            expected_ms: ms(r.expected_ms),
+            window_start_ms: ms(r.window_start_ms),
+            window_end_ms: ms(r.window_end_ms),
+            tap_ms: ms(r.tap_ms),
+            offset_ms: ms(r.offset_ms),
+            zone_start_ms: ms(r.zone_start_ms),
+            zone_end_ms: ms(r.zone_end_ms),
+            extra_taps: r.extra_taps,
+            expected_epoch_ms: toEpochRel(r.expected_ms),
+            window_start_epoch_ms: toEpochRel(r.window_start_ms),
+            window_end_epoch_ms: toEpochRel(r.window_end_ms),
+            tap_epoch_ms:
+              r.tap_index === undefined
+                ? null
+                : toEpoch(trial.taps[r.tap_index]),
+            line: p.line + 1,
+            x_px: ms(box.left + p.x),
+            y_px: ms(box.top + p.y),
+            aoi_left_px: ms(box.left + left),
+            aoi_right_px: ms(box.left + right),
+          };
+        });
+
+        const notes = symbols.filter((s) => !s.is_rest),
+          hit = notes.filter((s) => s.offset_ms !== null);
+        const offs = results
+          .filter((r) => r.offset_ms !== null && r.offset_ms !== undefined)
+          .map((r) => r.offset_ms);
+        const mean = offs.reduce((a, b) => a + b, 0) / (offs.length || 1);
+        const sd =
+          offs.length > 1
+            ? Math.sqrt(
+                offs.reduce((a, b) => a + (b - mean) ** 2, 0) /
+                  (offs.length - 1),
+              )
+            : null;
+        const count = (v) => symbols.filter((s) => s.verdict === v).length;
+        return {
+          participant: cfg.participant,
+          session_id: session.id,
+          is_practice: session.practice,
+          trial_number: session.pos + 1,
+          phrase_id: trial.phrase.id,
+          attempt: session.attempt,
+          status,
+          bpm: cfg.bpm,
+          bars: cfg.bars,
+          beat_ms: ms(beatMs),
+          window_ms: cfg.windowMs,
+          latency_ms: cfg.latencyMs,
+          metronome: cfg.metronome,
+          cursor: cfg.cursor,
+          beat_px: ms(L.beatPx),
+          lines: L.lines,
+          displayed_epoch_ms: toEpoch(trial.displayedPerf),
+          count_in_epoch_ms: toEpoch(audioToPerf(trial.countInAudio)),
+          downbeat_epoch_ms: toEpoch(downbeatPerf),
+          ended_epoch_ms: toEpoch(performance.now()),
+          n_notes: notes.length,
+          on: count("on"),
+          early: count("early"),
+          late: count("late"),
+          missed: count("missed"),
+          extra: tapInfo.filter((t) => t.role === "extra").length,
+          rest_errors: count("tapped in rest"),
+          played_pct: Math.round((100 * hit.length) / (notes.length || 1)),
+          mean_offset_ms: offs.length ? ms(mean) : null,
+          sd_offset_ms: ms(sd),
+          mean_abs_offset_ms: offs.length
+            ? ms(offs.reduce((a, b) => a + Math.abs(b), 0) / offs.length)
+            : null,
+          viewport_w: innerWidth,
+          viewport_h: innerHeight,
+          device_pixel_ratio: devicePixelRatio,
+          screen_w: screen.width,
+          screen_h: screen.height,
+          window_x: screenX,
+          window_y: screenY,
+          staff_left_px: ms(box.left),
+          staff_top_px: ms(box.top),
+          symbols,
+          taps: tapsMs.map((t, k) => {
+            const sym =
+              tapInfo[k].symbol === null ? null : results[tapInfo[k].symbol];
+            return {
+              tap_index: k,
+              t_ms: ms(t),
+              epoch_ms: toEpoch(trial.taps[k]),
+              role: tapInfo[k].role,
+              symbol_index: tapInfo[k].symbol,
+              expected_ms: ms(sym?.expected_ms),
+              window_start_ms: ms(sym?.window_start_ms),
+              window_end_ms: ms(sym?.window_end_ms),
+              offset_ms:
+                sym?.expected_ms == null ? null : ms(t - sym.expected_ms),
+            };
+          }),
+        };
+      }
+
+      // ═══ 7. Saving and export ═════════════════════════════════════════
+      // Every attempt is appended to localStorage straight away, so nothing is lost if the tab closes.
+      const STORE = "rhythm-task-records";
+      function loadRecords() {
+        try {
+          return JSON.parse(localStorage.getItem(STORE)) || [];
+        } catch {
+          return [];
+        }
+      }
+      function saveRecord(r) {
+        const all = loadRecords();
+        all.push(r);
+        localStorage.setItem(STORE, JSON.stringify(all));
+      }
+      function updateSavedCount() {
+        $("saved").textContent =
+          `${loadRecords().length} attempts saved in this browser.`;
+      }
+
+      const KEYS = [
+        "participant",
+        "session_id",
+        "is_practice",
+        "trial_number",
+        "phrase_id",
+        "attempt",
+      ];
+      const pickKeys = (r) => Object.fromEntries(KEYS.map((k) => [k, r[k]]));
+      const tables = {
+        trials: () => loadRecords().map(({ symbols, taps, ...rest }) => rest),
+        notes: () =>
+          loadRecords().flatMap((r) =>
+            r.symbols.map((s) => ({ ...pickKeys(r), ...s })),
+          ),
+        taps: () =>
+          loadRecords().flatMap((r) =>
+            r.taps.map((t) => ({ ...pickKeys(r), ...t })),
+          ),
+      };
+
+      function toCSV(rows) {
+        if (!rows.length) return "";
+        const cols = [...new Set(rows.flatMap(Object.keys))];
+        const cell = (v) =>
+          v === null || v === undefined
+            ? ""
+            : /[",\n]/.test(String(v))
+              ? `"${String(v).replace(/"/g, '""')}"`
+              : String(v);
+        return [
+          cols.join(","),
+          ...rows.map((r) => cols.map((c) => cell(r[c])).join(",")),
+        ].join("\n");
+      }
+
+      function download(name, text, type) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type }));
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+      const stamp = () => new Date().toISOString().slice(0, 10);
+
+      // ═══ 8. Wiring ════════════════════════════════════════════════════
+      $("startBtn").onclick = () => startSession(false);
+      $("practiceBtn").onclick = () => startSession(true);
+      $("dlTrials").onclick = () =>
+        download(`trials_${stamp()}.csv`, toCSV(tables.trials()), "text/csv");
+      $("dlNotes").onclick = () =>
+        download(`notes_${stamp()}.csv`, toCSV(tables.notes()), "text/csv");
+      $("dlTaps").onclick = () =>
+        download(`taps_${stamp()}.csv`, toCSV(tables.taps()), "text/csv");
+      $("dlJson").onclick = () =>
+        download(
+          `rhythm_${stamp()}.json`,
+          JSON.stringify(loadRecords(), null, 2),
+          "application/json",
+        );
+      $("clearBtn").onclick = () => {
+        if (
+          confirm(
+            "Delete every saved attempt in this browser? Download first if you need it.",
+          )
+        ) {
+          localStorage.removeItem(STORE);
+          updateSavedCount();
+        }
+      };
+      updateSavedCount();
+    </script>
+  </body>
+</html>

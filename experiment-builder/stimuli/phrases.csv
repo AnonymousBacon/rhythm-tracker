@@ -1,0 +1,27 @@
+phrase_id,level,n_notes,bars
+1,easy,11,q q h | q h q | q q h | h h
+2,easy,12,q q h | h q q | q q q q | h h
+3,easy,13,h q q | q h q | h q q | q q q q
+4,easy,12,q q q q | q h q | h h | q q h
+5,easy,13,q q h | h q q | q q h | q q q q
+6,easy,12,q q h | h h | q q q q | h q q
+7,easy,13,h q q | h q q | q h q | q q q q
+8,easy,13,q q q q | h q q | h q q | q h q
+9,medium,10,q h q | qr q h | qr q h | q q qr q
+10,medium,9,h qr q | qr q h | qr q h | q q qr q
+11,medium,11,w | q q qr q | q h q | q q q q
+12,medium,9,h qr q | q q qr q | qr q q q | w
+13,medium,10,qr q q q | h q q | q q h | w
+14,medium,8,h qr q | q q qr q | w | h qr q
+15,medium,11,q h q | qr q h | qr q q q | q h q
+16,medium,12,q q qr q | qr q q q | qr q q q | q h q
+17,hard,15,q q ee q | q q hr | ee ee q q | qr q h
+18,hard,16,q ee q q | qr ee q q | q q q ee | h h
+19,hard,18,q q ee q | q q ee q | h ee q | qr ee q q
+20,hard,12,h ee q | qr ee q q | q h q | w
+21,hard,13,q h q | h ee q | qr ee q q | h h
+22,hard,16,h q q | q ee q q | q ee q q | q q qr q
+23,hard,16,q h q | h ee q | h ee q | q ee q q
+24,hard,17,q ee q q | q q q q | h ee q | h ee q
+101,easy,12,h h | q q h | q h q | q q q q
+102,easy,10,h h | h h | q h q | q q h
