@@ -42,7 +42,7 @@ From the repo's `experiment-builder/` folder:
 
 ### Getting the files onto the lab PC
 
-The lab PC (the lab Windows PC) is reached through knuth. Download the repo (GitHub → **Code → Download ZIP**, unzip it to the Desktop), then:
+The lab Windows PC is reached through knuth. Download the repo (GitHub → **Code → Download ZIP**, unzip it to the Desktop), then:
 
 On the Mac (**keep the `:` at the end**; without it scp only makes a local copy):
 ```bash
