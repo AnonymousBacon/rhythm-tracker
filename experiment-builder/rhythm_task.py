@@ -160,8 +160,23 @@ def order_ok(levels):
     (3) each third (trials 1-8, 9-16, 17-24) has 2 or 3 trials of each level,
     (4) the last trial is not hard.
     """
-    # TODO(human)
-    raise NotImplementedError("order_ok() is not written yet")
+    if len(levels) != 24:
+        return False
+    # (1) the first 2 trials are easy
+    if levels[0] != "easy" or levels[1] != "easy":
+        return False
+    # (2) a hard trial is never followed by a hard trial
+    for a, b in zip(levels, levels[1:]):
+        if a == "hard" and b == "hard":
+            return False
+    # (3) each third has 2 or 3 trials of each level
+    for start in (0, 8, 16):
+        third = levels[start:start + 8]
+        for lv in ("easy", "medium", "hard"):
+            if not 2 <= third.count(lv) <= 3:
+                return False
+    # (4) the last trial is not hard
+    return levels[-1] != "hard"
 
 
 def make_order(participant, max_tries=200000):

@@ -1,0 +1,242 @@
+# Building the Rhythm Tracker version in Experiment Builder (beginner steps)
+
+This follows `experiment-builder/BUILD.md` in the rhythm-tracker repo, written out click by click,
+starting from what you've already built (PRACTICE and BLOCK, each with
+DRIFT_CHECK → RECORDING → FEEDBACK → KEYBOARD).
+
+**(check)** = I'm not sure of the exact name in your version of Experiment Builder. Look nearby
+or send a screenshot.
+
+---
+
+## What's different from before
+
+| Before (my asset pack) | Now (rhythm-tracker) |
+|---|---|
+| Images from `rhythm_eb_assets.zip` | Images from the repo: `experiment-builder/stimuli/` |
+| Data source lists the rhythms | Data source lists only trial numbers. The **RHYTHM** custom class picks each participant's order. |
+| `metronome_80bpm.wav` | `clicks.wav` |
+| Messages STIM_ONSET / SYNCTIME / KEY_DOWN / KEY_UP | **PHRASE_ON / READY / AUDIO_ONSET / TAP** |
+| Rhythm appears, clicks start 0.5 s later | Rhythm appears, **participant presses space when ready**, clicks start |
+| Key press and release | Key press only (TAP) |
+| — | New **TAPALONG** block: tap along with 16 clicks to measure each person's timing habit |
+| 3 blocks with breaks | 1 MAIN block of 24, recalibration after trial 12 |
+| One interest area per note | One interest area per **beat** (16), written by RHYTHM automatically |
+
+**Throw away `rhythm_eb_assets.zip`. Use only the repo's files from now on.**
+
+---
+
+## PART 0: Files
+
+From the repo's `experiment-builder/` folder:
+
+| File | What it is |
+|---|---|
+| `rhythm_task.py` | The custom class. **Use the fixed version I sent you** (the repo's copy crashes, because `order_ok()` was never written). |
+| `stimuli/phrase001.png` to `phrase024.png` | 24 main rhythms |
+| `stimuli/phrase101.png`, `phrase102.png` | 2 practice rhythms |
+| `stimuli/tapalong.png` | Fixation cross for the tap-along block |
+| `stimuli/clicks.wav` | 4 count-in + 16 clicks, first click at 0 ms |
+| `score_edf.py` | Scoring afterwards (not used inside Experiment Builder) |
+
+---
+
+## PART 1: Settings and library
+
+1. **Edit → Preferences**
+   - Display: `1920 × 1080`
+   - Audio: driver **ASIO** (Preferences → Experiment → Audio)
+2. **Edit → Library Manager**
+   - **Image** tab → Add → every `phrase*.png` and `tapalong.png`
+   - **Audio** tab → Add → `clicks.wav`
+   - **Custom Class** tab **(check)** → Add → `rhythm_task.py` (the fixed one)
+3. Make the **RHYTHM** object:
+   - In the **Components** tab of the Project Explorer (next to Structure) **(check)**, find the custom class `RhythmTask` and create an **instance** of it.
+   - Name (Label) it **`RHYTHM`**, exactly that, because everything else refers to it by that name.
+
+---
+
+## PART 2: The finished structure
+
+```
+MAIN CANVAS
+START → INSTRUCTIONS screens → CAMERA_SETUP → SETUP (Execute) → TAPALONG → PRACTICE → MAIN → THANK_YOU
+
+TAPALONG  (sequence, data source 1 row)
+  └ TRIAL: START → PREPARE (Execute prepare_tapalong) → DRIFT_CHECK → RECORDING
+
+PRACTICE  (sequence, data source 2 rows: number = 1, 2)
+  └ TRIAL: START → PREPARE (Execute prepare_practice) → DRIFT_CHECK → RECORDING → FEEDBACK → SPACE
+
+MAIN  (sequence, data source 24 rows: trial_number = 1…24)
+  └ TRIAL: START → PREPARE (Execute prepare_trial) → DRIFT_CHECK → RECORDING → NEXT screen
+            NEXT → SPACE → (recalibrate if trial 12) → done
+            NEXT → R     → RECYCLE (repeat this rhythm once)
+
+RECORDING  (Record ✓; the same in all three)
+  START → SHOW_PHRASE → READY (space) → PLAY_CLICKS → LOOP
+          LOOP → TAP → back to LOOP
+          LOOP → END timer → done
+```
+
+The **PREPARE** box must be the **first box after START** in each TRIAL.
+
+---
+
+## PART 3: Main canvas
+
+Add a **SETUP** box between CAMERA_SETUP and the first block:
+1. Drag in **Action → Execute** **(check)** and label it `SETUP`.
+2. In Properties:
+   - **Execute Method:** `RHYTHM.setup`
+   - **participant** parameter: the session name. Use the **…** reference picker, go to the top experiment item, and pick **Session Name** **(check)**.
+3. Connect: `CAMERA_SETUP → SETUP → TAPALONG`.
+
+Rename your existing **BLOCK** to **MAIN** (Label). Add a new **Sequence** labeled **TAPALONG** between SETUP and PRACTICE.
+
+Final order on the main canvas:
+`START → instructions → CAMERA_SETUP → SETUP → TAPALONG → PRACTICE → MAIN → THANK_YOU → SPACE`
+
+**Instruction text to add** (one extra screen before TAPALONG):
+*"First, just tap along with the clicks: press SPACE on every click. Press SPACE to begin."*
+Also update the trial instructions: *"When the rhythm appears, read it, then press SPACE to start the clicks. After 4 count-in clicks, tap the rhythm."*
+
+---
+
+## PART 4: The three blocks
+
+Each block (TAPALONG, PRACTICE, MAIN) holds **one TRIAL sequence**. Your PRACTICE and BLOCK currently have the trial boxes directly inside them, so move them into a TRIAL layer:
+
+1. Open the block. Ctrl+click DRIFT_CHECK, RECORDING, FEEDBACK and KEYBOARD, then press **Ctrl+X**.
+2. Drag in **Other → Sequence**, label it `TRIAL`, and connect **START → TRIAL**. Record ✗.
+3. Open TRIAL, press **Ctrl+V**, and reconnect.
+
+### Data sources (on the TRIAL sequence of each block; no randomization anywhere)
+
+The RHYTHM class picks the order, so leave Experiment Builder's randomization **off**.
+
+| Block | Data source (type it in the editor, or import a 1-column file) | Iteration Count |
+|---|---|---|
+| TAPALONG | column `n`, 1 row: `1` | 1 |
+| PRACTICE | column `number`, rows `1`, `2` | 2 |
+| MAIN | column `trial_number`, rows `1` … `24` | 24 |
+
+In the data source editor, **Add Column** (name and type number) and **Add Row** **(check)**. Delete any old data source (the practice.txt/trials.txt columns) first.
+
+### PREPARE box (first box in each TRIAL)
+
+1. Drag in **Action → Execute** and label it `PREPARE`. Connect **START → PREPARE → DRIFT_CHECK**.
+2. Set **Execute Method**:
+   - TAPALONG: `RHYTHM.prepare_tapalong` (no parameter)
+   - PRACTICE: `RHYTHM.prepare_practice`, parameter **number** = reference to TRIAL's data source column `number`
+   - MAIN: `RHYTHM.prepare_trial`, parameter **trial_number** = reference to TRIAL's data source column `trial_number`
+
+### DRIFT_CHECK
+
+Leave it at the default (screen center).
+
+### After RECORDING
+
+- **TAPALONG:** nothing (RECORDING is the last box).
+- **PRACTICE:** keep FEEDBACK + SPACE. Text: *"Press SPACE for the next practice rhythm."*
+- **MAIN:** see Part 6.
+
+---
+
+## PART 5: RECORDING (the same in all three blocks)
+
+Build it once, then copy and paste it into the other two TRIALs. Delete the old contents first (keep START). **Record ✓.**
+
+| # | Box (tab) | Label | Settings |
+|---|---|---|---|
+| 1 | Display Screen (Action) | `SHOW_PHRASE` | Insert Image (any phrase png), Location `960, 540`. Image **Source File Name** = `@RHYTHM.image_file@` (reference picker → RHYTHM → image_file). Box **Message** = `PHRASE_ON` |
+| 2 | Keyboard (Trigger) | `READY` | Keys: space. Message `READY` |
+| 3 | Play Sound (Action) | `PLAY_CLICKS` | File `clicks.wav`. Message **`AUDIO_ONSET`** |
+| 4 | Null Action (Action) | `LOOP` | nothing |
+| 5 | Keyboard (Trigger) | `TAP` | Keys: space. Message `TAP` |
+| 6 | Timer (Trigger) | `END` | Duration: `=15500 - (@LOOP.time@ - @PLAY_CLICKS.time@)` |
+
+**Arrows:**
+```
+START → SHOW_PHRASE → READY → PLAY_CLICKS → LOOP
+LOOP → TAP → LOOP          (the loop: catches every tap)
+LOOP → END                 (END is the last box)
+```
+
+**The END timer formula** keeps the trial ending exactly 15.5 s after the clicks start, even though every tap restarts LOOP. A plain `15500` would restart after each tap.
+- Type it starting with `=` so Experiment Builder treats it as a calculation **(check)**.
+- Insert `@LOOP.time@` and `@PLAY_CLICKS.time@` with the reference picker. If your Play Sound box has a different label, use that name.
+
+**Audio syncing** comes from three things together:
+1. The **ASIO** driver.
+2. `clicks.wav` starts with a click at 0 ms.
+3. The `AUDIO_ONSET` message.
+
+Beat 1 of bar 1 is AUDIO_ONSET + 3000 ms, and every beat is 750 ms later. `score_edf.py` does this math.
+
+---
+
+## PART 6: MAIN only: next / repeat / recalibrate
+
+After RECORDING inside MAIN's TRIAL:
+
+| Box | Label | Settings |
+|---|---|---|
+| Display Screen | `NEXT` | Text: *"SPACE = next rhythm,   R = repeat this one"* |
+| Keyboard | `SPACE` | Keys: space |
+| Keyboard | `R` | Keys: r |
+| Recycle Data Line (Action) **(check)** | `RECYCLE` | Mode: immediately / next **(check)** |
+| Conditional (Trigger) **(check)** | `IS_TRIAL_12` | `trial_number` (data source) **equals** `12` |
+| EyeLink Camera Setup | `RECALIBRATE` | default |
+
+**Arrows:**
+```
+RECORDING → NEXT
+NEXT → SPACE → IS_TRIAL_12 → (true)  → RECALIBRATE
+                            (false) → (end of trial)
+NEXT → R → RECYCLE
+```
+
+**Repeat only once:** `@RHYTHM.attempt@` is 1 on the first try and 2 on the repeat. To allow only one repeat, either:
+- tell participants "R only once", or
+- put a Conditional `@RHYTHM.attempt@ equals 1` between NEXT → R and RECYCLE **(check)**.
+
+If the conditional or recycle part is confusing, skip it for now: SPACE → end of trial works without it.
+
+---
+
+## PART 7: First test (dummy mode, about 15 minutes)
+
+**Run:** Test Run with session name `T01`.
+
+| Check | If it fails |
+|---|---|
+| **The class loads:** no Python error at start | Copy the error message exactly and send it |
+| **Tap-along:** fixation cross, space starts 20 clicks, you tap along | |
+| **Practice:** 2 different rhythms | |
+| **Main:** 24 rhythms, **each different**, first two easy | Same image every time? The image Source File Name isn't `@RHYTHM.image_file@` |
+| **Each trial ends 15.5 s after the clicks start**, even if you tap a lot | Check the END formula |
+| **R** repeats the same rhythm | |
+| **Recalibration** appears after trial 12 | |
+| **Different participant ID → different order;** same ID → same order | |
+
+**In the lab (real tracker):** open the EDF in Data Viewer. Each trial should have:
+- the variables `participant`, `block`, `trial_number`, `phrase_id`, `level`, `attempt`
+- 16 interest areas `beat01` to `beat16`
+
+If those are missing, the class couldn't send messages to the tracker; tell me.
+
+---
+
+## PART 8: Scoring afterwards
+
+```bash
+edf2asc T01.edf
+```
+
+```bash
+python3 score_edf.py results T01.asc --audio-latency-ms 0
+```
+
+This gives `results/trials.csv`, `notes.csv` and `taps.csv`. Timing accuracy is already corrected using each person's tap-along offset.
