@@ -33,12 +33,32 @@ From the repo's `experiment-builder/` folder:
 
 | File | What it is |
 |---|---|
-| `rhythm_task.py` | The custom class. **Use the fixed version I sent you** (the repo's copy crashes, because `order_ok()` was never written). |
+| `rhythm_task.py` | The custom class. Use the copy from `main` (it includes the `order_ok()` fix and the no-parameter methods below). |
 | `stimuli/phrase001.png` to `phrase024.png` | 24 main rhythms |
 | `stimuli/phrase101.png`, `phrase102.png` | 2 practice rhythms |
 | `stimuli/tapalong.png` | Fixation cross for the tap-along block |
 | `stimuli/clicks.wav` | 4 count-in + 16 clicks, first click at 0 ms |
 | `score_edf.py` | Scoring afterwards (not used inside Experiment Builder) |
+
+### Getting the files onto the lab PC
+
+The lab Windows PC is reached through knuth. Download the repo (GitHub → **Code → Download ZIP**, unzip it to the Desktop), then:
+
+On the Mac (**keep the `:` at the end**; without it scp only makes a local copy):
+```bash
+scp -r ~/Desktop/rhythm-tracker-main YOUR_HMC_USERNAME@cs.hmc.edu:
+```
+
+```bash
+ssh YOUR_HMC_USERNAME@cs.hmc.edu
+```
+
+On knuth:
+```bash
+scp -r rhythm-tracker-main LAB_USER@LAB_PC_IP:"C:/Users/LAB_USER/Desktop"
+```
+
+Type `exit` to leave knuth. To update only `rhythm_task.py` later, send just that file the same two hops (`.../experiment-builder/rhythm_task.py` instead of the folder, no `-r`), then re-add it in the Library Manager.
 
 ---
 
@@ -47,13 +67,15 @@ From the repo's `experiment-builder/` folder:
 1. **Edit → Preferences**
    - Display: `1920 × 1080`
    - Audio: driver **ASIO** (Preferences → Experiment → Audio)
+   - **Experiment** (top item on the left) → tick **Enable Custom Class**. Without this the Custom Class tab is greyed out.
 2. **Edit → Library Manager**
-   - **Image** tab → Add → every `phrase*.png` and `tapalong.png`
+   - Delete the old E01–H08, P1–P3 images and `metronome_80bpm.wav`
+   - **Image** tab → Add → every `phrase*.png` and `tapalong.png` (27 files, from `stimuli/`)
    - **Audio** tab → Add → `clicks.wav`
-   - **Custom Class** tab **(check)** → Add → `rhythm_task.py` (the fixed one)
+   - **Custom Class** tab → Add → `rhythm_task.py`
 3. Make the **RHYTHM** object:
-   - In the **Components** tab of the Project Explorer (next to Structure) **(check)**, find the custom class `RhythmTask` and create an **instance** of it.
-   - Name (Label) it **`RHYTHM`**, exactly that, because everything else refers to it by that name.
+   - On the **main canvas**, drag **Other → Custom Class Instance** onto the canvas. No arrows needed.
+   - Properties: **Custom Class** = `RhythmTask`, **Label** = **`RHYTHM`** (exactly that; everything else refers to it by that name).
 
 ---
 
@@ -61,18 +83,18 @@ From the repo's `experiment-builder/` folder:
 
 ```
 MAIN CANVAS
-START → INSTRUCTIONS screens → CAMERA_SETUP → SETUP (Execute) → TAPALONG → PRACTICE → MAIN → THANK_YOU
+START → INSTRUCTIONS screens → CAMERA_SETUP → SET_ID (Update Attribute) → SETUP (Execute) → TAPALONG → PRACTICE → MAIN → THANK_YOU
 
 TAPALONG  (sequence, data source 1 row)
   └ TRIAL: START → PREPARE (Execute prepare_tapalong) → DRIFT_CHECK → RECORDING
 
-PRACTICE  (sequence, data source 2 rows: number = 1, 2)
+PRACTICE  (sequence, data source 2 rows)
   └ TRIAL: START → PREPARE (Execute prepare_practice) → DRIFT_CHECK → RECORDING → FEEDBACK → SPACE
 
-MAIN  (sequence, data source 24 rows: trial_number = 1…24)
+MAIN  (sequence, data source 24 rows)
   └ TRIAL: START → PREPARE (Execute prepare_trial) → DRIFT_CHECK → RECORDING → NEXT screen
             NEXT → SPACE → (recalibrate if trial 12) → done
-            NEXT → R     → RECYCLE (repeat this rhythm once)
+            NEXT → R     → RETRY (Execute retry) → RECYCLE (repeat this rhythm once)
 
 RECORDING  (Record ✓; the same in all three)
   START → SHOW_PHRASE → READY (space) → PLAY_CLICKS → LOOP
@@ -86,17 +108,25 @@ The **PREPARE** box must be the **first box after START** in each TRIAL.
 
 ## PART 3: Main canvas
 
-Add a **SETUP** box between CAMERA_SETUP and the first block:
-1. Drag in **Action → Execute** **(check)** and label it `SETUP`.
-2. In Properties:
-   - **Execute Method:** `RHYTHM.setup`
-   - **participant** parameter: the session name. Use the **…** reference picker, go to the top experiment item, and pick **Session Name** **(check)**.
-3. Connect: `CAMERA_SETUP → SETUP → TAPALONG`.
+Add two boxes between CAMERA_SETUP and the first block.
+
+**SET_ID** gives RHYTHM the session name (the participant ID you type when the run starts):
+1. Drag in **Action → Update Attribute** and label it `SET_ID`.
+2. In its Properties, open the attribute list (**…**) **(check)** and add one row:
+   - **Attribute:** reference picker → **RHYTHM → participant**
+   - **Value:** reference picker → the top experiment item → **Session Name** **(check)**
+
+**SETUP** builds this participant's trial order:
+1. Drag in **Action → Execute** and label it `SETUP`.
+2. **Execute Method:** pick **RHYTHM → setup** from the dropdown / **…** picker. No parameter needed.
+   (If a `participant` parameter does show up, you can reference Session Name there instead and skip SET_ID.)
+
+Connect: `CAMERA_SETUP → SET_ID → SETUP → TAPALONG`.
 
 Rename your existing **BLOCK** to **MAIN** (Label). Add a new **Sequence** labeled **TAPALONG** between SETUP and PRACTICE.
 
 Final order on the main canvas:
-`START → instructions → CAMERA_SETUP → SETUP → TAPALONG → PRACTICE → MAIN → THANK_YOU → SPACE`
+`START → instructions → CAMERA_SETUP → SET_ID → SETUP → TAPALONG → PRACTICE → MAIN → THANK_YOU → SPACE`
 
 **Instruction text to add** (one extra screen before TAPALONG):
 *"First, just tap along with the clicks: press SPACE on every click. Press SPACE to begin."*
@@ -116,6 +146,8 @@ Each block (TAPALONG, PRACTICE, MAIN) holds **one TRIAL sequence**. Your PRACTIC
 
 The RHYTHM class picks the order, so leave Experiment Builder's randomization **off**.
 
+The data source only sets how many times the trial runs. RHYTHM counts the trials itself.
+
 | Block | Data source (type it in the editor, or import a 1-column file) | Iteration Count |
 |---|---|---|
 | TAPALONG | column `n`, 1 row: `1` | 1 |
@@ -127,10 +159,10 @@ In the data source editor, **Add Column** (name and type number) and **Add Row**
 ### PREPARE box (first box in each TRIAL)
 
 1. Drag in **Action → Execute** and label it `PREPARE`. Connect **START → PREPARE → DRIFT_CHECK**.
-2. Set **Execute Method**:
-   - TAPALONG: `RHYTHM.prepare_tapalong` (no parameter)
-   - PRACTICE: `RHYTHM.prepare_practice`, parameter **number** = reference to TRIAL's data source column `number`
-   - MAIN: `RHYTHM.prepare_trial`, parameter **trial_number** = reference to TRIAL's data source column `trial_number`
+2. Set **Execute Method** (pick it from the dropdown / **…** picker; no parameters needed):
+   - TAPALONG: `RHYTHM.prepare_tapalong`
+   - PRACTICE: `RHYTHM.prepare_practice` (counts 1, 2 by itself)
+   - MAIN: `RHYTHM.prepare_trial` (counts 1–24 by itself)
 
 ### DRIFT_CHECK
 
@@ -186,8 +218,9 @@ After RECORDING inside MAIN's TRIAL:
 | Display Screen | `NEXT` | Text: *"SPACE = next rhythm,   R = repeat this one"* |
 | Keyboard | `SPACE` | Keys: space |
 | Keyboard | `R` | Keys: r |
+| Execute (Action) | `RETRY` | Execute Method: `RHYTHM.retry` (tells RHYTHM the next trial repeats this rhythm) |
 | Recycle Data Line (Action) **(check)** | `RECYCLE` | Mode: immediately / next **(check)** |
-| Conditional (Trigger) **(check)** | `IS_TRIAL_12` | `trial_number` (data source) **equals** `12` |
+| Conditional (Trigger) **(check)** | `IS_TRIAL_12` | `@RHYTHM.trial_number@` (reference picker → RHYTHM → trial_number) **equals** `12` |
 | EyeLink Camera Setup | `RECALIBRATE` | default |
 
 **Arrows:**
@@ -195,12 +228,14 @@ After RECORDING inside MAIN's TRIAL:
 RECORDING → NEXT
 NEXT → SPACE → IS_TRIAL_12 → (true)  → RECALIBRATE
                             (false) → (end of trial)
-NEXT → R → RECYCLE
+NEXT → R → RETRY → RECYCLE
 ```
+
+RECYCLE adds one extra run of the trial; RETRY makes that extra run show the same rhythm again (as attempt 2).
 
 **Repeat only once:** `@RHYTHM.attempt@` is 1 on the first try and 2 on the repeat. To allow only one repeat, either:
 - tell participants "R only once", or
-- put a Conditional `@RHYTHM.attempt@ equals 1` between NEXT → R and RECYCLE **(check)**.
+- put a Conditional `@RHYTHM.attempt@ equals 1` between R and RETRY **(check)**.
 
 If the conditional or recycle part is confusing, skip it for now: SPACE → end of trial works without it.
 
@@ -213,13 +248,13 @@ If the conditional or recycle part is confusing, skip it for now: SPACE → end 
 | Check | If it fails |
 |---|---|
 | **The class loads:** no Python error at start | Copy the error message exactly and send it |
+| **Participant ID used:** two runs with `T01` give the same order, `T02` a different one | If every ID gives the same order, SET_ID isn't setting RHYTHM.participant |
 | **Tap-along:** fixation cross, space starts 20 clicks, you tap along | |
 | **Practice:** 2 different rhythms | |
 | **Main:** 24 rhythms, **each different**, first two easy | Same image every time? The image Source File Name isn't `@RHYTHM.image_file@` |
 | **Each trial ends 15.5 s after the clicks start**, even if you tap a lot | Check the END formula |
 | **R** repeats the same rhythm | |
 | **Recalibration** appears after trial 12 | |
-| **Different participant ID → different order;** same ID → same order | |
 
 **In the lab (real tracker):** open the EDF in Data Viewer. Each trial should have:
 - the variables `participant`, `block`, `trial_number`, `phrase_id`, `level`, `attempt`
