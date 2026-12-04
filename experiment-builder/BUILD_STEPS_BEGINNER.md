@@ -148,7 +148,15 @@ The data source only sets how many times the trial runs. RHYTHM counts the trial
 | PRACTICE | column `number`, rows `1`, `2` | 2 |
 | MAIN | column `trial_number`, rows `1` … `24` | 24 |
 
-In the data source editor, **Add Column** (name and type number) and **Add Row** **(check)**. Delete any old data source (the practice.txt/trials.txt columns) first.
+How to fill it in:
+1. Click the **TRIAL** box, then in Properties click **Data Source → …** to open the table.
+2. Delete every old column (from practice.txt / trials.txt): click the column header → **Delete Column** **(check)**.
+3. **Add Column**: the name from the table above, Type **Number**.
+4. **Add Row**: 2 rows (PRACTICE) or 24 rows (MAIN), and type 1, 2, 3 … down the column.
+
+**Iteration Count is greyed out** once there's a data source. That's normal: it's set from the number of rows. Check it shows 2 / 24.
+
+![Data source tables](diagrams/data_sources.png)
 
 ### PREPARE box (first box in each TRIAL)
 
@@ -174,12 +182,21 @@ Build it once, then copy and paste it into the other TRIAL. Delete the old conte
 
 | # | Box (tab) | Label | Settings |
 |---|---|---|---|
-| 1 | Display Screen (Action) | `SHOW_PHRASE` | Insert Image (any phrase png), Location `960, 540`. Image **Source File Name** = `@RHYTHM.image_file@` (reference picker → RHYTHM → image_file). Box **Message** = `PHRASE_ON` |
+| 1 | Display Screen (Action) | `SHOW_PHRASE` | Image `@RHYTHM.image_file@`, Message `PHRASE_ON` (steps below) |
 | 2 | Keyboard (Trigger) | `READY` | Keys: space. Message `READY` |
 | 3 | Play Sound (Action) | `PLAY_CLICKS` | File `clicks.wav`. Message **`AUDIO_ONSET`** |
 | 4 | Null Action (Action) | `LOOP` | nothing |
 | 5 | Keyboard (Trigger) | `TAP` | Keys: space. Message `TAP` |
 | 6 | Timer (Trigger) | `END` | Duration: `=15500 - (@LOOP.time@ - @PLAY_CLICKS.time@)` |
+
+**SHOW_PHRASE, step by step**
+1. Double-click SHOW_PHRASE to open the Screen Builder.
+2. Toolbar → **Insert Image Resource** **(check)** → click the blank screen → pick any `phrase….png`.
+3. Click the image. **Location** `960, 540` with Location Type **Center** (or `0, 0` if it's Top-left). The images are exactly 1920 × 1080, so it should cover the whole screen.
+4. Still on the image: **Source File Name → … → Reference** → **RHYTHM → image_file**. It should read `@RHYTHM.image_file@`. Without this, every trial shows the same picture.
+5. Close the Screen Builder, click the **SHOW_PHRASE box itself** (not the image), and set **Message** = `PHRASE_ON`.
+
+No interest areas needed on this screen: RHYTHM writes them.
 
 **Arrows:**
 ```
@@ -201,35 +218,26 @@ Beat 1 of bar 1 is AUDIO_ONSET + 3000 ms, and every beat is 750 ms later. `score
 
 ---
 
-## PART 6: MAIN only: next / repeat / recalibrate
+## PART 6: MAIN only: next / recalibrate
+
+No retries: the R / RETRY / RECYCLE boxes are not used.
 
 After RECORDING inside MAIN's TRIAL:
 
 | Box | Label | Settings |
 |---|---|---|
-| Display Screen | `NEXT` | Text: *"SPACE = next rhythm,   R = repeat this one"* |
+| Display Screen | `NEXT` | Text: *"Press SPACE for the next rhythm."* |
 | Keyboard | `SPACE` | Keys: space |
-| Keyboard | `R` | Keys: r |
-| Execute (Action) | `RETRY` | Execute Method: `RHYTHM.retry` (tells RHYTHM the next trial repeats this rhythm) |
-| Recycle Data Line (Action) **(check)** | `RECYCLE` | Mode: immediately / next **(check)** |
-| Conditional (Trigger) **(check)** | `IS_TRIAL_12` | `@RHYTHM.trial_number@` (reference picker → RHYTHM → trial_number) **equals** `12` |
+| Conditional (Trigger) | `IS_TRIAL_12` | Attribute `@RHYTHM.trial_number@` (… → RHYTHM → trial_number; or TRIAL → Data Source → trial_number), Comparator `==`, Value `12` |
 | EyeLink Camera Setup | `RECALIBRATE` | default |
 
 **Arrows:**
 ```
-RECORDING → NEXT
-NEXT → SPACE → IS_TRIAL_12 → (true)  → RECALIBRATE
-                            (false) → (end of trial)
-NEXT → R → RETRY → RECYCLE
+RECORDING → NEXT → SPACE → IS_TRIAL_12 → (True) → RECALIBRATE
 ```
+When you draw the IS_TRIAL_12 → RECALIBRATE arrow, choose **True** **(check)**. Draw no False arrow: the trial just ends.
 
-RECYCLE adds one extra run of the trial; RETRY makes that extra run show the same rhythm again (as attempt 2).
-
-**Repeat only once:** `@RHYTHM.attempt@` is 1 on the first try and 2 on the repeat. To allow only one repeat, either:
-- tell participants "R only once", or
-- put a Conditional `@RHYTHM.attempt@ equals 1` between R and RETRY **(check)**.
-
-If the conditional or recycle part is confusing, skip it for now: SPACE → end of trial works without it.
+If the conditional is confusing, skip it for now. The experiment runs without it; it just won't recalibrate halfway.
 
 ---
 
@@ -244,7 +252,6 @@ If the conditional or recycle part is confusing, skip it for now: SPACE → end 
 | **Practice:** 2 different rhythms | |
 | **Main:** 24 rhythms, **each different**, first two easy | Same image every time? The image Source File Name isn't `@RHYTHM.image_file@` |
 | **Each trial ends 15.5 s after the clicks start**, even if you tap a lot | Check the END formula |
-| **R** repeats the same rhythm | |
 | **Recalibration** appears after trial 12 | |
 
 **In the lab (real tracker):** open the EDF in Data Viewer. Each trial should have:
