@@ -19,7 +19,6 @@ or send a screenshot.
 | Messages STIM_ONSET / SYNCTIME / KEY_DOWN / KEY_UP | **PHRASE_ON / READY / AUDIO_ONSET / TAP** |
 | Rhythm appears, clicks start 0.5 s later | Rhythm appears, **participant presses space when ready**, clicks start |
 | Key press and release | Key press only (TAP) |
-| — | New **TAPALONG** block: tap along with 16 clicks to measure each person's timing habit |
 | 3 blocks with breaks | 1 MAIN block of 24, recalibration after trial 12 |
 | One interest area per note | One interest area per **beat** (16), written by RHYTHM automatically |
 
@@ -36,7 +35,6 @@ From the repo's `experiment-builder/` folder:
 | `rhythm_task.py` | The custom class. Use the copy from `main` (it includes the `order_ok()` fix and the no-parameter methods below). |
 | `stimuli/phrase001.png` to `phrase024.png` | 24 main rhythms |
 | `stimuli/phrase101.png`, `phrase102.png` | 2 practice rhythms |
-| `stimuli/tapalong.png` | Fixation cross for the tap-along block |
 | `stimuli/clicks.wav` | 4 count-in + 16 clicks, first click at 0 ms |
 | `score_edf.py` | Scoring afterwards (not used inside Experiment Builder) |
 
@@ -70,7 +68,7 @@ Type `exit` to leave knuth. To update only `rhythm_task.py` later, send just tha
    - **Experiment** (top item on the left) → tick **Enable Custom Class**. Without this the Custom Class tab is greyed out.
 2. **Edit → Library Manager**
    - Delete the old E01–H08, P1–P3 images and `metronome_80bpm.wav`
-   - **Image** tab → Add → every `phrase*.png` and `tapalong.png` (27 files, from `stimuli/`)
+   - **Image** tab → Add → every `phrase*.png` (26 files, from `stimuli/`)
    - **Audio** tab → Add → `clicks.wav`
    - **Custom Class** tab → Add → `rhythm_task.py`
 3. Make the **RHYTHM** object:
@@ -79,30 +77,29 @@ Type `exit` to leave knuth. To update only `rhythm_task.py` later, send just tha
 
 ---
 
-## PART 2: The finished structure
+## PART 2: The finished structure (pictures)
 
-```
-MAIN CANVAS
-START → INSTRUCTIONS screens → CAMERA_SETUP → SET_ID (Update Attribute) → SETUP (Execute) → TAPALONG → PRACTICE → MAIN → THANK_YOU
+Red dashed boxes are the ones you still need to add. Colors show which tab of the node palette the box comes from.
 
-TAPALONG  (sequence, data source 1 row)
-  └ TRIAL: START → PREPARE (Execute prepare_tapalong) → DRIFT_CHECK → RECORDING
+**Picture 1: main canvas**
 
-PRACTICE  (sequence, data source 2 rows)
-  └ TRIAL: START → PREPARE (Execute prepare_practice) → DRIFT_CHECK → RECORDING → FEEDBACK → SPACE
+![Main canvas](diagrams/1_main_canvas.png)
 
-MAIN  (sequence, data source 24 rows)
-  └ TRIAL: START → PREPARE (Execute prepare_trial) → DRIFT_CHECK → RECORDING → NEXT screen
-            NEXT → SPACE → (recalibrate if trial 12) → done
-            NEXT → R     → RETRY (Execute retry) → RECYCLE (repeat this rhythm once)
+**Picture 2: inside PRACTICE and MAIN.** Each holds one TRIAL sequence.
 
-RECORDING  (Record ✓; the same in all three)
-  START → SHOW_PHRASE → READY (space) → PLAY_CLICKS → LOOP
-          LOOP → TAP → back to LOOP
-          LOOP → END timer → done
-```
+![Inside each block](diagrams/2_inside_blocks.png)
+
+**Picture 3: inside each TRIAL**
+
+![Inside each trial](diagrams/3_inside_trials.png)
+
+**Picture 4: inside RECORDING.** It's the same in both TRIALs.
+
+![Inside recording](diagrams/4_recording.png)
 
 The **PREPARE** box must be the **first box after START** in each TRIAL.
+
+There's no tap-along block. Without it, `score_edf.py` scores timing without a per-person offset correction (the offset is 0).
 
 ---
 
@@ -121,22 +118,20 @@ Add two boxes between CAMERA_SETUP and the first block.
 2. **Execute Method:** pick **RHYTHM → setup** from the dropdown / **…** picker. No parameter needed.
    (If a `participant` parameter does show up, you can reference Session Name there instead and skip SET_ID.)
 
-Connect: `CAMERA_SETUP → SET_ID → SETUP → TAPALONG`.
+Connect: `CAMERA_SETUP → SET_ID → SETUP → PRACTICE`.
 
-Rename your existing **BLOCK** to **MAIN** (Label). Add a new **Sequence** labeled **TAPALONG** between SETUP and PRACTICE.
+Rename your existing **BLOCK** to **MAIN** (Label).
 
 Final order on the main canvas:
-`START → instructions → CAMERA_SETUP → SET_ID → SETUP → TAPALONG → PRACTICE → MAIN → THANK_YOU → SPACE`
+`START → instructions → CAMERA_SETUP → SET_ID → SETUP → PRACTICE → MAIN → THANK_YOU → SPACE`
 
-**Instruction text to add** (one extra screen before TAPALONG):
-*"First, just tap along with the clicks: press SPACE on every click. Press SPACE to begin."*
-Also update the trial instructions: *"When the rhythm appears, read it, then press SPACE to start the clicks. After 4 count-in clicks, tap the rhythm."*
+**Instruction text:** update the trial instructions: *"When the rhythm appears, read it, then press SPACE to start the clicks. After 4 count-in clicks, tap the rhythm."*
 
 ---
 
 ## PART 4: The three blocks
 
-Each block (TAPALONG, PRACTICE, MAIN) holds **one TRIAL sequence**. Your PRACTICE and BLOCK currently have the trial boxes directly inside them, so move them into a TRIAL layer:
+Each block (PRACTICE, MAIN) holds **one TRIAL sequence**. Your PRACTICE and BLOCK currently have the trial boxes directly inside them, so move them into a TRIAL layer:
 
 1. Open the block. Ctrl+click DRIFT_CHECK, RECORDING, FEEDBACK and KEYBOARD, then press **Ctrl+X**.
 2. Drag in **Other → Sequence**, label it `TRIAL`, and connect **START → TRIAL**. Record ✗.
@@ -150,7 +145,6 @@ The data source only sets how many times the trial runs. RHYTHM counts the trial
 
 | Block | Data source (type it in the editor, or import a 1-column file) | Iteration Count |
 |---|---|---|
-| TAPALONG | column `n`, 1 row: `1` | 1 |
 | PRACTICE | column `number`, rows `1`, `2` | 2 |
 | MAIN | column `trial_number`, rows `1` … `24` | 24 |
 
@@ -160,7 +154,6 @@ In the data source editor, **Add Column** (name and type number) and **Add Row**
 
 1. Drag in **Action → Execute** and label it `PREPARE`. Connect **START → PREPARE → DRIFT_CHECK**.
 2. Set **Execute Method** (pick it from the dropdown / **…** picker; no parameters needed):
-   - TAPALONG: `RHYTHM.prepare_tapalong`
    - PRACTICE: `RHYTHM.prepare_practice` (counts 1, 2 by itself)
    - MAIN: `RHYTHM.prepare_trial` (counts 1–24 by itself)
 
@@ -170,15 +163,14 @@ Leave it at the default (screen center).
 
 ### After RECORDING
 
-- **TAPALONG:** nothing (RECORDING is the last box).
 - **PRACTICE:** keep FEEDBACK + SPACE. Text: *"Press SPACE for the next practice rhythm."*
 - **MAIN:** see Part 6.
 
 ---
 
-## PART 5: RECORDING (the same in all three blocks)
+## PART 5: RECORDING (the same in both blocks)
 
-Build it once, then copy and paste it into the other two TRIALs. Delete the old contents first (keep START). **Record ✓.**
+Build it once, then copy and paste it into the other TRIAL. Delete the old contents first (keep START). **Record ✓.**
 
 | # | Box (tab) | Label | Settings |
 |---|---|---|---|
@@ -249,7 +241,6 @@ If the conditional or recycle part is confusing, skip it for now: SPACE → end 
 |---|---|
 | **The class loads:** no Python error at start | Copy the error message exactly and send it |
 | **Participant ID used:** two runs with `T01` give the same order, `T02` a different one | If every ID gives the same order, SET_ID isn't setting RHYTHM.participant |
-| **Tap-along:** fixation cross, space starts 20 clicks, you tap along | |
 | **Practice:** 2 different rhythms | |
 | **Main:** 24 rhythms, **each different**, first two easy | Same image every time? The image Source File Name isn't `@RHYTHM.image_file@` |
 | **Each trial ends 15.5 s after the clicks start**, even if you tap a lot | Check the END formula |
@@ -274,4 +265,4 @@ edf2asc T01.edf
 python3 score_edf.py results T01.asc --audio-latency-ms 0
 ```
 
-This gives `results/trials.csv`, `notes.csv` and `taps.csv`. Timing accuracy is already corrected using each person's tap-along offset.
+This gives `results/trials.csv`, `notes.csv` and `taps.csv`. With no tap-along block, timing is scored without a per-person offset correction.
