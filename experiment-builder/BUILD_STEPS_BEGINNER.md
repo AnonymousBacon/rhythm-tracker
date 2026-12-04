@@ -154,7 +154,7 @@ How to fill it in:
 3. **Add Column**: the name from the table above, Type **Number**.
 4. **Add Row**: 2 rows (PRACTICE) or 24 rows (MAIN), and type 1, 2, 3 … down the column.
 
-**Iteration Count is greyed out** once there's a data source. That's normal: it's set from the number of rows. Check it shows 2 / 24.
+**Iteration Count is greyed out** on TRIAL once there's a data source. That's normal: Experiment Builder runs TRIAL once per row, so the number of rows *is* the iteration count. A retry (RECYCLE) adds its extra run by itself.
 
 ![Data source tables](diagrams/data_sources.png)
 
@@ -218,26 +218,35 @@ Beat 1 of bar 1 is AUDIO_ONSET + 3000 ms, and every beat is 750 ms later. `score
 
 ---
 
-## PART 6: MAIN only: next / recalibrate
-
-No retries: the R / RETRY / RECYCLE boxes are not used.
+## PART 6: MAIN only: next / repeat / recalibrate
 
 After RECORDING inside MAIN's TRIAL:
 
 | Box | Label | Settings |
 |---|---|---|
-| Display Screen | `NEXT` | Text: *"Press SPACE for the next rhythm."* |
+| Display Screen | `NEXT` | Text: *"SPACE = next rhythm,   R = repeat this one"* |
 | Keyboard | `SPACE` | Keys: space |
-| Conditional (Trigger) | `IS_TRIAL_12` | Attribute `@RHYTHM.trial_number@` (… → RHYTHM → trial_number; or TRIAL → Data Source → trial_number), Comparator `==`, Value `12` |
+| Keyboard | `R` | Keys: r |
+| Execute (Action) | `RETRY` | Execute Method: `RHYTHM.retry` (tells RHYTHM the next trial repeats this rhythm) |
+| Recycle Data Line (Action) **(check)** | `RECYCLE` | Mode: immediately / next **(check)** |
+| Conditional (Trigger) | `IS_TRIAL_12` | Attribute `@RHYTHM.trial_number@` (… → RHYTHM → trial_number), Comparator `==`, Value `12`. Draw IS_TRIAL_12 → RECALIBRATE as the **True** branch **(check)**; no False arrow. |
 | EyeLink Camera Setup | `RECALIBRATE` | default |
 
 **Arrows:**
 ```
-RECORDING → NEXT → SPACE → IS_TRIAL_12 → (True) → RECALIBRATE
+RECORDING → NEXT
+NEXT → SPACE → IS_TRIAL_12 → (true)  → RECALIBRATE
+                            (false) → (end of trial)
+NEXT → R → RETRY → RECYCLE
 ```
-When you draw the IS_TRIAL_12 → RECALIBRATE arrow, choose **True** **(check)**. Draw no False arrow: the trial just ends.
 
-If the conditional is confusing, skip it for now. The experiment runs without it; it just won't recalibrate halfway.
+RECYCLE adds one extra run of the trial; RETRY makes that extra run show the same rhythm again (as attempt 2).
+
+**Repeat only once:** `@RHYTHM.attempt@` is 1 on the first try and 2 on the repeat. To allow only one repeat, either:
+- tell participants "R only once", or
+- put a Conditional `@RHYTHM.attempt@ equals 1` between R and RETRY **(check)**.
+
+If the conditional or recycle part is confusing, skip it for now: SPACE → end of trial works without it.
 
 ---
 
@@ -252,6 +261,7 @@ If the conditional is confusing, skip it for now. The experiment runs without it
 | **Practice:** 2 different rhythms | |
 | **Main:** 24 rhythms, **each different**, first two easy | Same image every time? The image Source File Name isn't `@RHYTHM.image_file@` |
 | **Each trial ends 15.5 s after the clicks start**, even if you tap a lot | Check the END formula |
+| **R** repeats the same rhythm | |
 | **Recalibration** appears after trial 12 | |
 
 **In the lab (real tracker):** open the EDF in Data Viewer. Each trial should have:
