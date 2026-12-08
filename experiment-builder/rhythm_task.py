@@ -146,15 +146,23 @@ def order_ok(levels):
     (3) each third (trials 1-8, 9-16, 17-24) has 2 or 3 trials of each level,
     (4) the last trial is not hard.
     """
-    if levels[0] != "easy" or levels[1] != "easy" or levels[-1] == "hard":
+    if len(levels) != 24:
         return False
-    if any(a == b == "hard" for a, b in zip(levels, levels[1:])):
+    # (1) the first 2 trials are easy
+    if levels[0] != "easy" or levels[1] != "easy":
         return False
+    # (2) a hard trial is never followed by a hard trial
+    for a, b in zip(levels, levels[1:]):
+        if a == "hard" and b == "hard":
+            return False
+    # (3) each third has 2 or 3 trials of each level
     for start in (0, 8, 16):
         third = levels[start:start + 8]
-        if any(not 2 <= third.count(lv) <= 3 for lv in ("easy", "medium", "hard")):
-            return False
-    return True
+        for lv in ("easy", "medium", "hard"):
+            if not 2 <= third.count(lv) <= 3:
+                return False
+    # (4) the last trial is not hard
+    return levels[-1] != "hard"
 
 
 def make_order(participant, max_tries=200000):
@@ -371,6 +379,8 @@ class RhythmTask(_Base):
         self.messages_sent = False       # False if the last trial's messages didn't reach the EDF
         self._order = []
         self._attempts = {}
+        self._count = {"practice": 0, "main": 0}
+        self._repeat = False
 
     # Getters for the attributes EB references. I haven't confirmed EB needs them.
     def getImage_file(self):
@@ -385,27 +395,66 @@ class RhythmTask(_Base):
     def getAttempt(self):
         return self.attempt
 
-    def setup(self, participant="P00"):
-        """Run once per session, before the first block. Returns the number of main trials."""
-        self.participant = str(participant)
+    def getParticipant(self):
+        return self.participant
+
+    def setParticipant(self, value):
+        self.participant = str(value)
+
+    def getTrial_number(self):
+        return self.trial_number
+
+    def setup(self, participant=None):
+        """Call once per session, before the first block. Returns the number of main trials.
+
+        participant is optional: if EB doesn't show the parameter, set RHYTHM.participant to the
+        session name with an UPDATE_ATTRIBUTE node first, and call setup() with no parameter."""
+        if participant is not None and str(participant) != "":
+            self.participant = str(participant)
         self._order = make_order(self.participant)
         self.order = ",".join(str(i) for i in self._order)
         self._attempts = {}
+        self._count = {"practice": 0, "main": 0}
+        self._repeat = False
         return len(self._order)
+
+    def retry(self):
+        """Call on the R (repeat) path, before Recycle Data Line: the next prepare_...() call
+        shows the same phrase again instead of moving on. Only needed when prepare_practice() /
+        prepare_trial() are called without a number."""
+        self._repeat = True
+
+    def _next(self, block, number, limit):
+        """The trial number to use: the given one, or (no parameter) the next one in this block."""
+        if number is not None and str(number) != "":
+            n = int(number)
+        elif self._repeat and self.block == block:
+            n = self.trial_number
+        else:
+            n = min(self._count[block] + 1, limit)
+        self._repeat = False
+        self._count[block] = max(self._count[block], n)
+        return n
 
     def prepare_tapalong(self):
         """First node of the tap-along trial."""
         self._prepare("tapalong", 1, 0, "tapalong.png")
 
-    def prepare_practice(self, number=1):
-        """First node of each practice trial. number is 1 or 2."""
-        pid = PRACTICE_IDS[int(number) - 1]
-        self._prepare("practice", int(number), pid, "phrase%03d.png" % pid)
+    def prepare_practice(self, number=None):
+        """Call as the first node of each practice trial. number is 1 or 2; leave it out to
+        count 1, 2 automatically."""
+        n = self._next("practice", number, len(PRACTICE_IDS))
+        pid = PRACTICE_IDS[n - 1]
+        self._prepare("practice", n, pid, "phrase%03d.png" % pid)
 
-    def prepare_trial(self, trial_number=1):
-        """First node of each main trial. trial_number (1-24) comes from the data source."""
-        pid = self._order[int(trial_number) - 1]
-        self._prepare("main", int(trial_number), pid, "phrase%03d.png" % pid)
+    def prepare_trial(self, trial_number=None):
+        """Call as the first node of each main trial. trial_number is 1-24 (a data-source column);
+        leave it out to count 1-24 automatically."""
+        if not self._order:                      # setup() was never called
+            self.setup()
+        n = self._next("main", trial_number, len(self._order))
+        pid = self._order[n - 1]
+        self._prepare("main", n, pid, "phrase%03d.png" % pid)
 
     def _prepare(self, block, number, pid, image):
         key = (block, number)
