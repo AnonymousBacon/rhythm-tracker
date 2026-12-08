@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Scores the rhythm task from EyeLink data files and writes trials.csv, notes.csv and taps.csv.
+"""Scores the rhythm task from EyeLink data and writes trials.csv, notes.csv and taps.csv.
 
-Input: .asc files. Convert each participant's .edf with SR Research's edf2asc tool (it comes with
-the EyeLink Developers Kit), for example:  edf2asc P01.edf
+Input is .asc files. Convert each participant's .edf with edf2asc from the EyeLink Developers Kit,
+for example:  edf2asc P01.edf
 
-Every time comes from the EDF, so taps, audio and gaze are on the same EyeLink clock:
-  AUDIO_ONSET  the message EB writes when clicks.wav starts (the first count-in click)
-  TAP          the message EB writes on every Space press
-  !V TRIAL_VAR / !V IAREA  the messages rhythm_task.py writes at the start of each trial
+All times are EDF times, so taps, audio and gaze share the EyeLink clock. The script reads:
+  AUDIO_ONSET              written by EB when clicks.wav starts (the first count-in click)
+  TAP                      written by EB on each Space press
+  !V TRIAL_VAR, !V IAREA   written by rhythm_task.py at the start of each trial
 
 Usage:  python3 score_edf.py OUT_FOLDER data/*.asc [--audio-latency-ms 0] [--window-ms 100]
 
-Scoring follows rhythm-trainer.html's score() exactly; the corrected error, cap, misses and
-exclusions follow the planning doc (11/30).
+Tap matching is the same as score() in rhythm-trainer.html. The offset correction, the 187 ms cap,
+miss scoring and trial exclusions follow the planning doc (11/30).
 """
 import argparse
 import csv
@@ -22,12 +22,11 @@ import statistics
 
 from rhythm_task import BEAT_MS, BEATS, COUNT_IN, beat_areas, make_phrase, symbol_x
 
-CAP_MS = 187.0  # per-note error cap; a missed note scores this
+CAP_MS = 187.0  # largest per-note error; a missed note scores this
 
 
-# ═══ Reading the .asc file ═══════════════════════════════════════════
 def read_trials(path):
-    """Returns one dict per trial: vars (from !V TRIAL_VAR), audio_onset, taps (EDF ms)."""
+    """Reads an .asc file. Returns one dict per trial with vars (from !V TRIAL_VAR), audio_onset and taps, in EDF ms."""
     trials, cur = [], None
     with open(path, errors="replace") as f:
         for line in f:
@@ -38,7 +37,7 @@ def read_trials(path):
                 continue
             t, text = float(parts[1]), parts[2].strip()
             first, _, rest = text.partition(" ")
-            if first.lstrip("-").isdigit() and rest:     # "MSG time offset text": real time = time - offset
+            if first.lstrip("-").isdigit() and rest:     # "MSG time offset text" means the event happened at time - offset
                 t -= float(first)
                 text = rest
             if text.startswith("TRIALID"):
@@ -59,9 +58,9 @@ def read_trials(path):
     return trials
 
 
-# ═══ Scoring (port of score() in rhythm-trainer.html) ════════════════
+# Ported from score() in rhythm-trainer.html
 def score(symbols, taps, window_ms):
-    """taps are ms from the first downbeat. Returns (results per symbol, info per tap)."""
+    """taps are ms from the first downbeat. Returns a result per symbol and an info dict per tap."""
     tap_info = [{"symbol": None, "role": "count-in" if t < -BEAT_MS / 2 else "extra"} for t in taps]
     results = []
     for i, sym in enumerate(symbols):
@@ -79,7 +78,7 @@ def score(symbols, taps, window_ms):
         if not zone:
             results.append(dict(base, verdict="missed", extra_taps=0))
             continue
-        best = min(zone, key=lambda k: abs(taps[k] - at))   # first of equals, like the page
+        best = min(zone, key=lambda k: abs(taps[k] - at))   # a tie goes to the earlier tap, as in rhythm-trainer.html
         tap_info[best]["role"] = "matched"
         offset = taps[best] - at                             # negative = early
         verdict = "on" if abs(offset) <= window_ms else ("early" if offset < 0 else "late")
@@ -88,6 +87,7 @@ def score(symbols, taps, window_ms):
     return results, tap_info
 
 
+# The tap-along block is scored as 16 quarter notes.
 TAPALONG = [{"bar": b // 4, "beat": float(b), "len": 1, "rest": False, "type": "quarter"} for b in range(BEATS)]
 
 
@@ -99,12 +99,11 @@ def r1(v):
     return None if v is None else round(v, 1)
 
 
-# ═══ One participant file ════════════════════════════════════════════
 def score_file(path, window_ms, latency_ms):
     trials = read_trials(path)
     stem = os.path.splitext(os.path.basename(path))[0]
 
-    # Tap-along first: its median offset corrects every later note (planning doc, "Timing offset correction").
+    # The tap-along median offset is subtracted from every note's offset (planning doc, "Timing offset correction").
     median_offset, motor_sd = 0.0, None
     for tr in trials:
         if tr["vars"].get("block") == "tapalong" and tr["audio_onset"] is not None:
